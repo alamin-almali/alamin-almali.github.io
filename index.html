@@ -31,7 +31,7 @@ header .hin{max-width:720px;margin:auto;display:flex;align-items:center;gap:10px
 header h1{margin:0;font-size:22px;flex:1}
 header button{background:transparent;color:var(--onb);border-color:#ffffff55}
 main{max-width:720px;margin:auto;padding:0 16px}
-.hero{background:var(--band);color:var(--onb);margin:0 -16px;padding:0 16px 26px}
+.hero{background:var(--band);color:var(--onb);margin:0 calc(50% - 50vw);padding:0 max(16px,calc(50vw - 360px)) 26px}
 .hero small{opacity:.85;font-size:14px}
 .hero .big{font-size:44px;font-weight:700;line-height:1.1;margin:4px 0}
 .hero .sub{opacity:.9;font-size:15px}
@@ -191,7 +191,7 @@ async function del(c,id){
   if(readOnly){toast('لا تملك صلاحية التعديل في هذا الدفتر');return}
   S[c].delete(id);derive();render();
   if(mode==='sb'){try{const{error}=await sb.from('docs').delete().eq('col',c).eq('id',id);if(error)fail(error)}catch(e){fail(e)}}else saveLocal()}
-function fail(e){const m=String(e?.message||'');if(e?.status===401||/jwt|auth|session/i.test(m)){showLogin();toast('انتهت الجلسة، اكتب الرمز مرة أخرى ثم أعد الإدخال')}else toast('تعذر الحفظ، تحقق من الاتصال ثم أعد المحاولة')}
+function fail(e){const m=String(e?.message||'');if(/docs|relation|schema cache/i.test(m)){toast('لم يُحفظ: شغّل ملف setup.sql في Supabase أولًا');return}if(e?.status===401||/jwt|auth|session/i.test(m)){showLogin();toast('انتهت الجلسة، اكتب الرمز مرة أخرى ثم أعد الإدخال')}else toast('تعذر الحفظ، تحقق من الاتصال ثم أعد المحاولة')}
 function banner(t){$('#banner').textContent=t||''}
 
 /* ---------- derived ---------- */
@@ -630,7 +630,7 @@ $('#vtop').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;i
 const h0=location.hash.slice(1);if(TABS.includes(h0))V.tab=h0;
 async function loadAll(){const all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').order('col').order('id').range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
   C.forEach(c=>S[c]=new Map());for(const r of all)if(S[r.col])S[r.col].set(r.id,{...r.data,id:r.id})}
-async function boot(){mode='sb';lastKey='';render();try{await loadAll();banner('')}catch(e){banner('تعذر تحميل الدفتر، تحقق من الاتصال ثم أعد فتح الصفحة.')}derive();lastKey='';render()}
+async function boot(){mode='sb';lastKey='';render();try{await loadAll();banner('')}catch(e){const m=String(e?.message||e||'');banner(/docs|relation|schema cache|does not exist/i.test(m)?'قاعدة البيانات لم تُجهَّز بعد: شغّل ملف setup.sql في Supabase ثم أعد فتح الصفحة.':'تعذر تحميل الدفتر، تحقق من الاتصال ثم أعد فتح الصفحة. ('+m.slice(0,80)+')')}derive();lastKey='';render()}
 function showLogin(){if(!sb)return;$('#login').hidden=false;setTimeout(()=>$('#lp').focus(),60)}
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#lp').value;if(!pw)return;$('#le').textContent='جارٍ الدخول…';
   const{error}=await sb.auth.signInWithPassword({email:CFG.email,password:pw});
