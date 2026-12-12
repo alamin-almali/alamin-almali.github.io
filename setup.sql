@@ -10,3 +10,6 @@ alter table public.docs enable row level security;
 drop policy if exists "signed in users manage docs" on public.docs;
 create policy "signed in users manage docs" on public.docs
   for all to authenticated using (true) with check (true);
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+notify pgrst, 'reload schema';
