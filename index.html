@@ -366,6 +366,7 @@ function rpView(){const d=rpData();const t=rpText(d);const mx=Math.max(1,...d.pe
   <div class="row"><a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(t))}">إرسال التقرير في واتساب</a><button data-act="copy" data-k="rp">نسخ النص</button></div>
   ${d.per.length>1?`<h3>شهرًا بشهر</h3><p class="muted"><span class="dot d-ok"></span>وارد <span class="dot" style="background:var(--acc)"></span>منصرف</p><div class="bars">${d.per.map(x=>`<div class="r"><span>${mShort(x.ym)}</span><div><i class="bi" style="width:${x.i/mx*100}%"></i><i class="bo" style="width:${x.o/mx*100}%"></i></div></div>`).join('')}</div>`:''}
   ${d.exps.length?`<h3>تفاصيل المنصرف</h3><ul class="list">${d.exps.map(x=>`<li><div class="t"><b>${esc(x.desc||'مصروف')}</b><span>${dName(x.date)}${d.ids.length>1?' · '+esc(orgName(x.org)):''}</span></div><span class="amt out">${fmt(x.amt)}</span></li>`).join('')}</ul>`:''}
+  <button style="width:100%;margin-top:10px" data-act="xlsx">تنزيل كل البيانات في ملف Excel</button>
   <h3>نص التقرير كما سيُرسل</h3><pre class="msg">${esc(t)}</pre>`}
 
 /* ---------- sheets ---------- */
@@ -544,7 +545,7 @@ function settingsSheet(){const c=conf();
   <label for="c-a">رقم حساب بنكك</label><input id="c-a" inputmode="numeric" dir="ltr" value="${esc(c.acct)}">
   <label for="c-h">اسم صاحب الحساب</label><input id="c-h" value="${esc(c.holder)}">
   <label for="c-s">التوقيع في آخر الرسائل</label><input id="c-s" value="${esc(c.sig)}" placeholder="أخوكم مصعب">
-  <div class="save"><button class="pri" data-act="csave">حفظ</button><button data-act="backup">نسخ نسخة احتياطية من كل البيانات</button></div>
+  <div class="save"><button class="pri" data-act="csave">حفظ</button><button data-act="xlsx">تنزيل كل البيانات في ملف Excel</button><button data-act="backup">نسخ نسخة احتياطية من كل البيانات</button></div>
   <p class="muted">${mode==='sb'?'البيانات محفوظة على الإنترنت وتظهر من أي جهاز بعد الدخول بالرمز.':'نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط.'}</p>${mode==='sb'?'<button data-act="logout" style="width:100%">تسجيل الخروج من هذا الجهاز</button>':''}`,{
     csave:async()=>{await put('settings',{...conf(),acct:$('#c-a').value.trim(),holder:$('#c-h').value.trim(),sig:$('#c-s').value.trim()},'main');closeSheet();toast('حُفظت الإعدادات')},
     logout:async()=>{await sb.auth.signOut();location.reload()},
@@ -576,6 +577,23 @@ function bulkSheet(pre){const os=orgs().filter(o=>o.kind!=='open');if(!os.length
 }
 function confirmSheet(msg,fn){openSheet('تأكيد',`<p>${esc(msg)}</p><div class="save"><button class="pri" data-act="yes">نعم، احذف</button><button data-act="close">إلغاء</button></div>`,{yes:async()=>{closeSheet();await fn()}})}
 
+/* ---------- excel ---------- */
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function exportXLSX(el){const y=V.rpYear||today().slice(0,4);const old=el.textContent;el.textContent='جارٍ التجهيز…';el.disabled=true;
+  try{await loadXLSX()}catch(e){toast('تعذر التحميل، تحقق من الإنترنت');el.textContent=old;el.disabled=false;return}
+  const X=window.XLSX,wb=X.utils.book_new();const sn=n=>String(n).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31);const used=new Set();
+  const add=(rows,name)=>{let n=sn(name),i=2;while(used.has(n))n=sn(name).slice(0,28)+' '+i++;used.add(n);const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((_,c)=>({wch:Math.min(40,Math.max(8,...rows.map(r=>String(r[c]??'').length+2)))}));ws['!views']=[{RTL:true}];X.utils.book_append_sheet(wb,ws,n)};
+  const os=orgs();
+  add([['الجهة','النوع','رصيد البداية','إجمالي الوارد','إجمالي المنصرف','الرصيد الحالي'],...os.map(o=>{let i=0,e=0;for(const p of S.pays.values())if(p.org===o.id)i+=+p.amt;for(const x of S.exps.values())if(x.org===o.id)e+=+x.amt;return[o.name,o.kind==='open'?'تبرعات مفتوحة':'اشتراكات',+o.opening||0,i,e,bal(o.id)]})],'الأرصدة');
+  const so=os.filter(o=>o.kind!=='open');
+  add([['الاسم','النوع','المندوب','الهاتف',...so.map(o=>'اشتراك '+o.name)],...members().map(m=>[m.name,m.type==='family'?'أسرة':'فرد',m.rep||'',m.phone||'',...so.map(o=>m.subs?.[o.id]?(m.subs[o.id].exempt?'معفي':curAmt(m,o.id)):'')])],'الأعضاء');
+  for(const o of so){const ms=Array.from({length:12},(_,i)=>y+'-'+pad(i+1));const cur=ymOf(today());
+    add([['الاسم','النوع','الاشتراك الشهري',...MN,'المدفوع','المتبقي حتى الآن'],...members().filter(m=>m.subs?.[o.id]).map(m=>{let t=0,due=0;const cells=ms.map(ym=>{const p=paidIn(m.id,o.id,ym);t+=p;const e=expected(m,o.id,ym);if(e>0&&ym<=cur)due+=Math.max(0,e-p);return p||(e===null?'':0)});return[m.name,m.type==='family'?'أسرة':'فرد',m.subs[o.id].exempt?'معفي':curAmt(m,o.id),...cells,t,due]})],'كشف '+o.name+' '+y)}
+  add([['التاريخ','الجهة','الاسم','النوع','المبلغ','الأشهر','المشروع','ملاحظة'],...[...S.pays.values()].sort((a,b)=>a.date<b.date?-1:1).map(p=>[p.date,orgName(p.org),payer(p),p.kind==='sub'?'اشتراك':'تبرع',+p.amt,allocLabel(p.alloc),S.projs.get(p.proj)?.name||'',p.note||''])],'الدفعات');
+  add([['التاريخ','الجهة','السبب','المبلغ','المشروع'],...[...S.exps.values()].sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,orgName(x.org),x.desc||'',+x.amt,S.projs.get(x.proj)?.name||''])],'المصروفات');
+  try{X.writeFile(wb,'دفتر-الجهات-'+today()+'.xlsx');toast('نزل ملف Excel')}catch(e){toast('تعذر تنزيل الملف')}
+  el.textContent=old;el.disabled=false}
+
 /* ---------- utils ---------- */
 let tt;
 function toast(msg,label,fn){const t=$('#toast');t.querySelector('span').textContent=msg;const b=t.querySelector('button');b.hidden=!label;b.textContent=label||'';b.onclick=()=>{t.hidden=true;fn&&fn()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,label?7000:3500)}
@@ -596,7 +614,7 @@ const ACT={
   dopen:()=>$('#drawer').classList.add('open'),dclose:()=>$('#drawer').classList.remove('open'),
   sub:el=>subSheet(el.dataset.mid,el.dataset.org),
   yr:el=>{V.year=String(+V.year+ +el.dataset.d);render()},
-  bulk:el=>bulkSheet(el.dataset.org),
+  bulk:el=>bulkSheet(el.dataset.org),xlsx:el=>exportXLSX(el),
   settings:()=>settingsSheet(),close:()=>closeSheet(),
   copy:el=>copy(el.dataset.k==='st'?stText(stData()):rpText(rpData())),
   delmove:el=>{const c=el.dataset.c,id=el.dataset.id,x=S[c].get(id);if(!x)return;
