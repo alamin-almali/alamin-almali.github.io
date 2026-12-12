@@ -200,9 +200,11 @@ const CFG=window.DAFTER_CONFIG||{};
 let mode='loading',sb=null,readOnly=false,quiet=false;
 const KEY='dafter-v1';
 function saveLocal(){try{const o={};C.forEach(c=>o[c]=Object.fromEntries(S[c]));localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+let WHO=localStorage.getItem('dafter-who')||'';const TRACK=['pays','exps','members','projs','orgs'];
 async function put(c,obj,id){
   if(readOnly){toast('لا تملك صلاحية التعديل في هذا الدفتر');return null}
-  id=id||uid();const o=JSON.parse(JSON.stringify(obj));delete o.id;
+  const isNew=!id||!S[c].has(id);id=id||uid();const o=JSON.parse(JSON.stringify(obj));delete o.id;
+  if(TRACK.includes(c)){const now=new Date().toISOString();if(isNew){o.by=WHO;o.at=now}else{o.eby=WHO;o.eat=now}}
   S[c].set(id,{...o,id});if(!quiet){derive();render()}
   if(mode==='sb'){try{const{error}=await sb.from('docs').upsert({col:c,id,data:o});if(error)fail(error)}catch(e){fail(e)}}else saveLocal();
   return id}
@@ -748,17 +750,36 @@ function importSheet(pre){const os=orgs().filter(o=>o.kind!=='open');if(!os.leng
   function tyd(){document.querySelectorAll('#sh-b .seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===ty));$('#i-h').innerHTML=ty==='family'?'سطر لكل أسرة: اسم الأسرة - الاشتراك الشهري - اسم المندوب - رقمه. مثال:<br>أسرة عبدالله محمد - 2000 - حسن عبدالله - 0912345678':'سطر لكل فرد: الاسم - الاشتراك الشهري - رقم الواتساب إن وُجد. مثال:<br>محمد أحمد - 10 - 0912345678'}
   function prev(){const rows=parseLines($('#i-t').value);const known=new Set([...S.members.values()].map(m=>norm(m.name)));const noAmt=rows.filter(r=>!r.amt).length;
     $('#i-prev').innerHTML=rows.length?`<b>${rows.length} اسم</b>${rows.filter(r=>known.has(norm(r.name))).length?` · ${rows.filter(r=>known.has(norm(r.name))).length} موجودون مسبقًا وسيُربطون بهذه الجهة`:''}${noAmt?`<div class="warn">${noAmt} بلا مبلغ، سيُضافون بلا اشتراك ويمكن تحديده لاحقًا.</div>`:''}<ul class="list">${rows.slice(0,6).map(r=>`<li><div class="t"><b>${esc(r.name)}</b><span>${ty==='family'&&r.rep?'المندوب '+esc(r.rep)+' · ':''}<span dir="ltr">${esc(r.phone)}</span></span></div><span class="amt">${r.amt?fmt(r.amt):'—'}</span></li>`).join('')}</ul>${rows.length>6?'<span class="muted">…</span>':''}`:''}}
+function drawPeople(){const pl=conf().people||[];const el=$('#c-pl');if(el)el.innerHTML=pl.map(n=>`<li><div class="t"><b>${esc(n)}</b></div><button class="x" data-act="pdel" data-v="${esc(n)}" aria-label="حذف">✕</button></li>`).join('')||'<li class="muted">لا أحد بعد</li>'}
+function whoSheet(force){const pl=conf().people||[];if(!pl.length){if(force)toast('أضف الأسماء أولًا من الإعدادات');return}
+  openSheet('من يستخدم الجهاز الآن؟',`<p class="muted">اختر اسمك، ويُكتب على كل عملية تسجّلها من هذا الجهاز.</p><div class="choose">${pl.map(n=>`<button class="ch bin" style="min-height:90px" data-act="whoset" data-v="${esc(n)}"><b>${esc(n)}</b></button>`).join('')}</div>`,{whoset:el=>{WHO=el.dataset.v;localStorage.setItem('dafter-who',WHO);closeSheet();toast('أهلًا '+WHO);setTimeout(bakCheck,600)}})}
+async function doBackup(el){if(!await exportXLSX(el||{textContent:'',disabled:false}))return;await put('settings',{...conf(),lastBak:new Date().toISOString(),lastBakBy:WHO},'main')}
+function bakJSON(){const o={dafter_backup:1,at:new Date().toISOString()};C.forEach(k=>o[k]=Object.fromEntries(S[k]));const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='الأمين-المالي-نسخة-كاملة-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('نزلت النسخة الكاملة')}
+function bakCheck(){if(mode!=='sb'||!$('#sheet').hidden)return;const c=conf();const last=c.lastBak?new Date(c.lastBak):null;if(last&&Date.now()-last<7*864e5)return;const snz=+localStorage.getItem('dafter-bak-snooze')||0;if(Date.now()-snz<864e5)return;
+  openSheet('النسخة الاحتياطية الأسبوعية',`<p>${last?'مضى أسبوع على آخر نسخة.':'لم تُنزَّل أي نسخة بعد.'} نزّل نسخة Excel واحفظها في جوالك أو أرسلها لنفسك في واتساب، فتبقى البيانات معك مهما حدث.</p><div class="save"><button class="pri" data-act="bakx2">تنزيل النسخة الآن</button><button data-act="baklater">لاحقًا</button></div>`,{bakx2:async el=>{await doBackup(el);closeSheet()},baklater:()=>{localStorage.setItem('dafter-bak-snooze',Date.now());closeSheet()}})}
+function startChecks(){const pl=conf().people||[];if(pl.length&&!pl.includes(WHO))whoSheet();else bakCheck()}
 function settingsSheet(){const c=conf();
-  openSheet('الإعدادات',`<label class="btn pri" for="c-f" style="display:flex;width:100%;margin:0 0 6px;color:var(--bg);background:var(--teal);font-weight:700;cursor:pointer">استيراد ملف بيانات (كشف قديم أو نفرة)</label><input id="c-f" type="file" accept=".json,application/json" style="display:none">
+  openSheet('الإعدادات',`<label class="btn pri" for="c-f" style="display:flex;width:100%;margin:0 0 6px;color:var(--bg);background:var(--teal);font-weight:700;cursor:pointer">استيراد ملف (كشف قديم، نفرة، أو نسخة كاملة)</label><input id="c-f" type="file" accept=".json,application/json" style="display:none">
   <p class="muted">تظهر البيانات التالية في رسائل التذكير والكشوفات.</p>
   <label for="c-a">رقم حساب بنكك</label><input id="c-a" inputmode="numeric" dir="ltr" value="${esc(c.acct)}">
   <label for="c-h">اسم صاحب الحساب</label><input id="c-h" value="${esc(c.holder)}">
   <label for="c-s">التوقيع في آخر الرسائل</label><input id="c-s" value="${esc(c.sig)}" placeholder="أخوكم مصعب">
-  <div class="save"><button class="pri" data-act="csave">حفظ</button><button data-act="xlsx">تنزيل كل البيانات في ملف Excel</button><button data-act="backup">نسخ نسخة احتياطية من كل البيانات</button></div>
+  <div class="save"><button class="pri" data-act="csave">حفظ</button></div>
+  <h3>من يستخدم الأمين المالي</h3><p class="muted">الرمز واحد للجميع. أضف اسم كل من يساعدك، فيختار اسمه عند الدخول، ويظهر اسم من أدخل كل عملية في ملف Excel.</p>
+  <ul class="list" id="c-pl"></ul><div class="row" style="margin-top:8px"><input id="c-pn" placeholder="اسم شخص جديد" autocomplete="off" style="flex:2"><button data-act="padd">إضافة</button></div>
+  <p class="muted">على هذا الجهاز: <b>${esc(WHO||'لم يُحدَّد')}</b> <button data-act="whoask" style="min-height:32px;padding:2px 10px;font-size:13px">تغيير</button></p>
+  <h3>النسخة الاحتياطية</h3><p class="muted">آخر نسخة: ${c.lastBak?dName(c.lastBak.slice(0,10))+(c.lastBakBy?' · '+esc(c.lastBakBy):''):'لم تُنزَّل بعد'}. يذكّرك التطبيق كل أسبوع.</p>
+  <div class="save" style="margin-top:6px"><button data-act="bakx">تنزيل نسخة Excel الآن</button><button data-act="bakj">تنزيل نسخة كاملة للاسترجاع (ملف بيانات)</button></div>
+  ${mode==='sb'?`<h3>تغيير الرمز السري</h3><label for="c-p1">الرمز الجديد (6 أرقام أو أكثر)</label><input id="c-p1" type="password" inputmode="numeric" autocomplete="new-password"><label for="c-p2">أعد كتابته</label><input id="c-p2" type="password" inputmode="numeric" autocomplete="new-password"><div class="save" style="margin-top:8px"><button data-act="pinsave">تغيير الرمز</button></div><p class="muted">الرمز الجديد يسري على كل الأجهزة. أخبر من يساعدك به.</p>`:''}
   <p class="muted">${mode==='sb'?'البيانات محفوظة على الإنترنت وتظهر من أي جهاز بعد الدخول بالرمز.':'نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط.'}</p>${mode==='sb'?'<button data-act="logout" style="width:100%">تسجيل الخروج من هذا الجهاز</button>':''}`,{
     csave:async()=>{await put('settings',{...conf(),acct:$('#c-a').value.trim(),holder:$('#c-h').value.trim(),sig:$('#c-s').value.trim()},'main');closeSheet();toast('حُفظت الإعدادات')},
     logout:async()=>{await sb.auth.signOut();location.reload()},
-    backup:()=>{const o={};C.forEach(k=>o[k]=Object.fromEntries(S[k]));copy(JSON.stringify(o))}},()=>{$('#c-f').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let P;try{P=JSON.parse(await f.text())}catch(x){return toast('الملف غير صالح')}
+    padd:async()=>{const n=$('#c-pn').value.trim();if(!n)return;const pl=[...(conf().people||[])];if(!pl.includes(n))pl.push(n);await put('settings',{...conf(),people:pl},'main');$('#c-pn').value='';drawPeople()},
+    pdel:async el=>{const pl=(conf().people||[]).filter(x=>x!==el.dataset.v);await put('settings',{...conf(),people:pl},'main');drawPeople()},
+    whoask:()=>whoSheet(true),bakx:el=>doBackup(el),bakj:()=>bakJSON(),
+    pinsave:async()=>{const a=$('#c-p1').value,b=$('#c-p2').value;if(a.length<6)return toast('الرمز 6 أرقام أو أكثر');if(a!==b)return toast('الرمزان غير متطابقين');const{error}=await sb.auth.updateUser({password:a});if(error)return toast('تعذر التغيير: '+String(error.message).slice(0,80));closeSheet();toast('تغيّر الرمز السري. استخدمه في الدخول من الآن')}},()=>{drawPeople();$('#c-f').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let P;try{P=JSON.parse(await f.text())}catch(x){return toast('الملف غير صالح')}
+      if(P&&P.dafter_backup===1){const n=C.reduce((a,k)=>a+Object.keys(P[k]||{}).length,0),miss=C.reduce((a,k)=>a+Object.keys(P[k]||{}).filter(id=>!S[k].has(id)).length,0);
+        return confirmSheet(`نسخة كاملة بتاريخ ${String(P.at||'').slice(0,10)} فيها ${n} سجل، منها ${miss} غير موجود الآن. يُرجَع الناقص فقط ولا يُمسح شيء من الموجود.`,async()=>{let k2=0;try{for(const k of C){const items=Object.entries(P[k]||{}).filter(([id])=>!S[k].has(id)).map(([id,v])=>{const o={...v};delete o.id;return[id,o]});if(items.length&&await putMany(k,items))k2+=items.length}}finally{quiet=false;derive();lastKey='';render()}toast(`تم: أُرجع ${k2} سجل`)},'نعم، استرجع')}
       if(P&&P.dafter_import===1&&P.kind==='project'&&Array.isArray(P.rows)){const ni=P.rows.filter(r=>r.kind==='in').reduce((a,r)=>a+ +r.amt,0),no=P.rows.filter(r=>r.kind!=='in').reduce((a,r)=>a+ +r.amt,0);
         return confirmSheet(`استيراد «${P.project.name}» نفرةً بحساب مستقل: ${P.rows.length} عملية، وارد ${fmt(ni)} ومنصرف ${fmt(no)}. العمليات المستوردة سابقًا لا تتكرر.`,async()=>{const r=await importProject(P,'');if(r.pid){V.detail={type:'proj',id:r.pid};V.ptab=null;render()}toast(`تم: ${r.n} عملية جديدة`)},'نعم، استورد')}
       if(!P||P.dafter_import!==1||!Array.isArray(P.members))return toast('هذا ليس ملف استيراد للدفتر');const np=P.members.reduce((a,r)=>a+Object.keys(r.paid||{}).length,0),tot=P.members.reduce((a,r)=>a+Object.values(r.paid||{}).reduce((x,y)=>x+ +y,0),0);
@@ -800,7 +821,7 @@ function confirmSheet(msg,fn,ok){openSheet('تأكيد',`<p>${esc(msg)}</p><div 
 /* ---------- excel ---------- */
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
 async function exportXLSX(el){const y=V.rpYear||today().slice(0,4);const old=el.textContent;el.textContent='جارٍ التجهيز…';el.disabled=true;
-  try{await loadXLSX()}catch(e){toast('تعذر التحميل، تحقق من الإنترنت');el.textContent=old;el.disabled=false;return}
+  try{await loadXLSX()}catch(e){toast('تعذر التحميل، تحقق من الإنترنت');el.textContent=old;el.disabled=false;return false}let ok=false;
   const X=window.XLSX,wb=X.utils.book_new();const sn=n=>String(n).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31);const used=new Set();
   const add=(rows,name)=>{let n=sn(name),i=2;while(used.has(n))n=sn(name).slice(0,28)+' '+i++;used.add(n);const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((_,c)=>({wch:Math.min(40,Math.max(8,...rows.map(r=>String(r[c]??'').length+2)))}));ws['!views']=[{RTL:true}];X.utils.book_append_sheet(wb,ws,n)};
   const os=orgs();
@@ -809,10 +830,11 @@ async function exportXLSX(el){const y=V.rpYear||today().slice(0,4);const old=el.
   add([['الاسم','النوع','المندوب','الهاتف',...so.map(o=>'اشتراك '+o.name)],...members().map(m=>[m.name,m.type==='family'?'أسرة':'فرد',m.rep||'',m.phone||'',...so.map(o=>m.subs?.[o.id]?(m.subs[o.id].exempt?'معفي':curAmt(m,o.id)):'')])],'الأعضاء');
   for(const o of so){const ms=Array.from({length:12},(_,i)=>y+'-'+pad(i+1));const cur=ymOf(today());
     add([['الاسم','النوع','الاشتراك الشهري',...MN,'المدفوع','المتبقي حتى الآن'],...members().filter(m=>m.subs?.[o.id]).map(m=>{let t=0,due=0;const cells=ms.map(ym=>{const p=paidIn(m.id,o.id,ym);t+=p;const e=expected(m,o.id,ym);if(e>0&&ym<=cur)due+=Math.max(0,e-p);return p||(e===null?'':0)});return[m.name,m.type==='family'?'أسرة':'فرد',m.subs[o.id].exempt?'معفي':curAmt(m,o.id),...cells,t,due]})],'كشف '+o.name+' '+y)}
-  add([['التاريخ','الجهة','الاسم','النوع','المبلغ','الأشهر','المشروع','ملاحظة'],...[...S.pays.values()].sort((a,b)=>a.date<b.date?-1:1).map(p=>[p.date,orgName(p.org),payer(p),p.kind==='sub'?'اشتراك':'تبرع',+p.amt,allocLabel(p.alloc),S.projs.get(p.proj)?.name||'',p.note||''])],'الدفعات');
-  add([['التاريخ','الجهة','السبب','المستفيد','اعتمده','المبلغ','المشروع','ملاحظة'],...[...S.exps.values()].sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,orgName(x.org),x.desc||'',x.ben||'',x.appr||'',+x.amt,S.projs.get(x.proj)?.name||'',x.note||''])],'المصروفات');
-  try{X.writeFile(wb,'الأمين-المالي-'+today()+'.xlsx');toast('نزل ملف Excel')}catch(e){toast('تعذر تنزيل الملف')}
-  el.textContent=old;el.disabled=false}
+  const stamp=x=>[x.by||'',x.at?x.at.slice(0,16).replace('T',' '):'',x.eby||''];
+  add([['التاريخ','الجهة','الاسم','النوع','المبلغ','الأشهر','النفرة','ملاحظة','أدخله','وقت الإدخال','آخر تعديل بواسطة'],...[...S.pays.values()].sort((a,b)=>a.date<b.date?-1:1).map(p=>[p.date,orgName(p.org),payer(p),p.kind==='sub'?'اشتراك':'تبرع',+p.amt,allocLabel(p.alloc),S.projs.get(p.proj)?.name||'',p.note||'',...stamp(p)])],'الدفعات');
+  add([['التاريخ','الجهة','السبب','المستفيد','اعتمده','المبلغ','النفرة','ملاحظة','أدخله','وقت الإدخال','آخر تعديل بواسطة'],...[...S.exps.values()].sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,orgName(x.org),x.desc||'',x.ben||'',x.appr||'',+x.amt,S.projs.get(x.proj)?.name||'',x.note||'',...stamp(x)])],'المصروفات');
+  try{X.writeFile(wb,'الأمين-المالي-'+today()+'.xlsx');ok=true;toast('نزل ملف Excel')}catch(e){toast('تعذر تنزيل الملف')}
+  el.textContent=old;el.disabled=false;return ok}
 
 /* ---------- utils ---------- */
 let tt;
@@ -858,7 +880,7 @@ $('#vtop').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;i
 const h0=location.hash.slice(1);if(TABS.includes(h0))V.tab=h0;
 async function loadAll(){const all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').order('col').order('id').range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
   C.forEach(c=>S[c]=new Map());for(const r of all)if(S[r.col])S[r.col].set(r.id,{...r.data,id:r.id});for(const c of['pays','exps'])for(const x of S[c].values())if(x.proj)x.org=''}
-async function boot(){mode='sb';lastKey='';render();try{await loadAll();banner('')}catch(e){const m=String(e?.message||e||'');banner('تعذر تحميل الدفتر: '+m.slice(0,140))}derive();lastKey='';render()}
+async function boot(){mode='sb';lastKey='';render();try{await loadAll();banner('')}catch(e){const m=String(e?.message||e||'');banner('تعذر تحميل الدفتر: '+m.slice(0,140))}derive();lastKey='';render();setTimeout(startChecks,500)}
 function showLogin(){if(!sb)return;$('#login').hidden=false;setTimeout(()=>$('#lp').focus(),60)}
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#lp').value;if(!pw)return;$('#le').textContent='جارٍ الدخول…';
   const{error}=await sb.auth.signInWithPassword({email:CFG.email,password:pw});
