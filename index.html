@@ -541,12 +541,12 @@ function importSheet(pre){const os=orgs().filter(o=>o.kind!=='open');if(!os.leng
   function prev(){const rows=parseLines($('#i-t').value);const known=new Set([...S.members.values()].map(m=>norm(m.name)));const noAmt=rows.filter(r=>!r.amt).length;
     $('#i-prev').innerHTML=rows.length?`<b>${rows.length} اسم</b>${rows.filter(r=>known.has(norm(r.name))).length?` · ${rows.filter(r=>known.has(norm(r.name))).length} موجودون مسبقًا وسيُربطون بهذه الجهة`:''}${noAmt?`<div class="warn">${noAmt} بلا مبلغ، سيُضافون بلا اشتراك ويمكن تحديده لاحقًا.</div>`:''}<ul class="list">${rows.slice(0,6).map(r=>`<li><div class="t"><b>${esc(r.name)}</b><span>${ty==='family'&&r.rep?'المندوب '+esc(r.rep)+' · ':''}<span dir="ltr">${esc(r.phone)}</span></span></div><span class="amt">${r.amt?fmt(r.amt):'—'}</span></li>`).join('')}</ul>${rows.length>6?'<span class="muted">…</span>':''}`:''}}
 function settingsSheet(){const c=conf();
-  openSheet('الإعدادات',`<p class="muted">تظهر هذه البيانات في رسائل التذكير والكشوفات.</p>
+  openSheet('الإعدادات',`<label class="btn pri" for="c-f" style="display:flex;width:100%;margin:0 0 6px;color:var(--bg);background:var(--teal);font-weight:700;cursor:pointer">استيراد ملف بيانات (كشف دفتر قديم)</label><input id="c-f" type="file" accept=".json,application/json" style="display:none">
+  <p class="muted">تظهر البيانات التالية في رسائل التذكير والكشوفات.</p>
   <label for="c-a">رقم حساب بنكك</label><input id="c-a" inputmode="numeric" dir="ltr" value="${esc(c.acct)}">
   <label for="c-h">اسم صاحب الحساب</label><input id="c-h" value="${esc(c.holder)}">
   <label for="c-s">التوقيع في آخر الرسائل</label><input id="c-s" value="${esc(c.sig)}" placeholder="أخوكم مصعب">
   <div class="save"><button class="pri" data-act="csave">حفظ</button><button data-act="xlsx">تنزيل كل البيانات في ملف Excel</button><button data-act="backup">نسخ نسخة احتياطية من كل البيانات</button></div>
-  <label for="c-f">استيراد ملف بيانات جاهز (مثل كشف دفتر قديم)</label><input id="c-f" type="file" accept=".json,application/json">
   <p class="muted">${mode==='sb'?'البيانات محفوظة على الإنترنت وتظهر من أي جهاز بعد الدخول بالرمز.':'نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط.'}</p>${mode==='sb'?'<button data-act="logout" style="width:100%">تسجيل الخروج من هذا الجهاز</button>':''}`,{
     csave:async()=>{await put('settings',{...conf(),acct:$('#c-a').value.trim(),holder:$('#c-h').value.trim(),sig:$('#c-s').value.trim()},'main');closeSheet();toast('حُفظت الإعدادات')},
     logout:async()=>{await sb.auth.signOut();location.reload()},
