@@ -187,6 +187,9 @@ async function put(c,obj,id){
   S[c].set(id,{...o,id});if(!quiet){derive();render()}
   if(mode==='sb'){try{const{error}=await sb.from('docs').upsert({col:c,id,data:o});if(error)fail(error)}catch(e){fail(e)}}else saveLocal();
   return id}
+async function putMany(c,items){if(readOnly){toast('لا تملك صلاحية التعديل في هذا الدفتر');return false}
+  const rows=items.map(([id,obj])=>{const o=JSON.parse(JSON.stringify(obj));delete o.id;S[c].set(id,{...o,id});return{col:c,id,data:o}});
+  if(mode==='sb'){for(let i=0;i<rows.length;i+=400){try{const{error}=await sb.from('docs').upsert(rows.slice(i,i+400));if(error){fail(error);return false}}catch(e){fail(e);return false}}}else saveLocal();return true}
 async function del(c,id){
   if(readOnly){toast('لا تملك صلاحية التعديل في هذا الدفتر');return}
   S[c].delete(id);derive();render();
@@ -554,10 +557,11 @@ function settingsSheet(){const c=conf();
       if(!P||P.dafter_import!==1||!Array.isArray(P.members))return toast('هذا ليس ملف استيراد للدفتر');const np=P.members.reduce((a,r)=>a+Object.keys(r.paid||{}).length,0),tot=P.members.reduce((a,r)=>a+Object.values(r.paid||{}).reduce((x,y)=>x+ +y,0),0);
       confirmSheet(`سيُضاف إلى «${P.org}» ${P.members.length} مشترك و${np} دفعة مجموعها ${fmt(tot)} ج. الدفعات المستوردة سابقًا لا تتكرر. متابعة؟`,async()=>{const r=await importPack(P);toast(`تم: ${r.m} مشترك و${r.p} دفعة جديدة`)},'نعم، استورد')})})}
 async function importPack(P){let oid=[...S.orgs.values()].find(o=>norm(o.name)===norm(P.org))?.id;if(!oid)oid=await put('orgs',{name:P.org,kind:'subs',opening:0,ts:Date.now()});
-  const byName=new Map([...S.members.values()].map(m=>[norm(m.name),m]));let cm=0,cp=0;quiet=true;
-  try{for(const[i,r]of P.members.entries()){let m=byName.get(norm(r.name));const subs={...(m?.subs||{})};const fresh=!m;if(!subs[oid])subs[oid]={hist:r.hist||[{from:Object.keys(r.paid||{}).sort()[0]||ymOf(today()),amt:0}]};
-      m={...(m||{name:r.name,type:r.type||'person',rep:r.rep||'',phone:r.phone||'',ts:Date.now()+i}),subs};if(fresh||!m.id)m.id=await put('members',m);else await put('members',m,m.id);byName.set(norm(r.name),m);cm++;
-      for(const[ym,amt]of Object.entries(r.paid||{})){if(!(+amt>0))continue;const pid='imp-'+m.id+'-'+oid+'-'+ym;if(S.pays.has(pid))continue;await put('pays',{kind:'sub',mid:m.id,org:oid,amt:+amt,date:ym+'-15',alloc:{[ym]:+amt},note:'من الدفتر الورقي',ts:Date.now()},pid);cp++}}}
+  const byName=new Map([...S.members.values()].map(m=>[norm(m.name),m]));let cm=0,cp=0;const MS=[],PS=[];
+  try{for(const[i,r]of P.members.entries()){let m=byName.get(norm(r.name));const subs={...(m?.subs||{})};if(!subs[oid])subs[oid]={hist:r.hist||[{from:Object.keys(r.paid||{}).sort()[0]||ymOf(today()),amt:0}]};
+      m={...(m||{name:r.name,type:r.type||'person',rep:r.rep||'',phone:r.phone||'',ts:Date.now()+i}),subs};if(!m.id)m.id=uid()+i;MS.push([m.id,m]);byName.set(norm(r.name),m);cm++;
+      for(const[ym,amt]of Object.entries(r.paid||{})){if(!(+amt>0))continue;const pid='imp-'+m.id+'-'+oid+'-'+ym;if(S.pays.has(pid))continue;PS.push([pid,{kind:'sub',mid:m.id,org:oid,amt:+amt,date:ym+'-15',alloc:{[ym]:+amt},note:'من الدفتر الورقي',ts:Date.now()}]);cp++}}
+    toast('جارٍ الحفظ…');if(!await putMany('members',MS))return{m:0,p:0};if(!await putMany('pays',PS))return{m:cm,p:0}}
   finally{quiet=false;derive();lastKey='';render()}return{m:cm,p:cp}}
 const SENT=new Set();
 function bulkSheet(pre){const os=orgs().filter(o=>o.kind!=='open');if(!os.length)return toast('أضف جهة بأعضاء ثابتين أولًا');
