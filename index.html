@@ -206,7 +206,7 @@ const hist=(m,org)=>[...(m?.subs?.[org]?.hist||[])].sort((a,b)=>a.from<b.from?-1
 function expected(m,org,ym){const s=m?.subs?.[org];const h=hist(m,org);if(!s||!h.length||ym<h[0].from)return null;if(s.stop&&ym>=s.stop)return null;if(s.exempt)return 0;let a=0;for(const x of h)if(x.from<=ym)a=+x.amt;return a}
 const curAmt=(m,org)=>{const h=hist(m,org);return h.length?+h[h.length-1].amt:0};
 const paidIn=(mid,org,ym)=>IDX[mid+'|'+org]?.[ym]||0;
-function status(m,org,ym){const e=expected(m,org,ym);if(e===null)return null;if(e===0)return'ex';const p=paidIn(m.id,org,ym);return p>=e?'ok':p>0?'pt':'no'}
+function status(m,org,ym){const e=expected(m,org,ym);if(e===null)return null;if(m.subs[org].exempt)return'ex';const p=paidIn(m.id,org,ym);if(e===0)return p>0?'ok':'no';return p>=e?'ok':p>0?'pt':'no'}
 function bal(org,before){const o=S.orgs.get(org);let b=+(o?.opening||0);for(const p of S.pays.values())if(p.org===org&&(!before||p.date<before))b+=+p.amt;for(const x of S.exps.values())if(x.org===org&&(!before||x.date<before))b-=+x.amt;return b}
 const joinOf=(m,org)=>hist(m,org)[0]?.from;
 function defStart(m,org,date){const y=date.slice(0,4)+'-01';const j=joinOf(m,org)||ymOf(date);let ym=j>y?j:y;for(let i=0;i<48;i++){const e=expected(m,org,ym);if(e>0&&paidIn(m.id,org,ym)<e)return ym;ym=ymAdd(ym,1)}return ymOf(date)}
@@ -275,7 +275,7 @@ function orgMembers(id){const ym=ymOf(today());const all=members().filter(m=>m.s
   return`<div class="chips" style="margin-top:10px">${[['all','الكل '+all.length],['fam','الأسر '+fam.length],['per','الأفراد '+per.length]].map(([k,l])=>`<button class="chip${f===k?' on':''}" data-act="otype" data-k="${k}">${l}</button>`).join('')}</div>
   <div class="row" style="margin:10px 0"><button data-act="newmem" data-org="${esc(id)}">+ أسرة أو فرد</button><button data-act="import" data-org="${esc(id)}">لصق قائمة</button><button data-act="gost" data-org="${esc(id)}">الكشف</button></div>
   <p class="muted"><span class="dot d-ok"></span>وصل ${MN[+ym.slice(5)-1]} <span class="dot d-pt"></span>جزئي <span class="dot d-no"></span>لم يُسجَّل</p>
-  <ul class="list">${ls.map(m=>{const st=status(m,id,ym);const s=m.subs[id];return`<li class="tap" data-act="mem" data-id="${esc(m.id)}"><span class="dot d-${st||'ex'}"></span><div class="t"><b>${esc(m.name)}</b><span>${m.type==='family'?'أسرة'+(m.rep?' · المندوب '+esc(m.rep):''):'فرد'} · ${s.exempt?'معفي':fmt(curAmt(m,id))+' ج'}${s.stop?' · متوقف من '+esc(ymName(s.stop)):''}</span></div><span class="muted">‹</span></li>`}).join('')||'<li class="muted">لا يوجد مشتركون بعد.</li>'}</ul>`}
+  <ul class="list">${ls.map(m=>{const st=status(m,id,ym);const s=m.subs[id];return`<li class="tap" data-act="mem" data-id="${esc(m.id)}"><span class="dot d-${st||'ex'}"></span><div class="t"><b>${esc(m.name)}</b><span>${m.type==='family'?'أسرة'+(m.rep?' · المندوب '+esc(m.rep):''):'فرد'} · ${s.exempt?'معفي':curAmt(m,id)?fmt(curAmt(m,id))+' ج':'مبلغ غير محدد'}${s.stop?' · متوقف من '+esc(ymName(s.stop)):''}</span></div><span class="muted">‹</span></li>`}).join('')||'<li class="muted">لا يوجد مشتركون بعد.</li>'}</ul>`}
 function membersView(){
   const q=norm(V.memQ),qd=digits(V.memQ).replace(/\D/g,'');const ym=ymOf(today());
   let ms=members().filter(m=>(!V.memOrg||m.subs?.[V.memOrg])&&(!q||norm(m.name).includes(q)||(qd.length>2&&digits(m.phone).includes(qd))));
@@ -288,7 +288,7 @@ function memView(id){
   const y=V.year,ym=ymOf(today());
   const subOrgs=Object.keys(m.subs||{}).filter(k=>S.orgs.has(k));
   const cards=subOrgs.map(k=>{const s=m.subs[k];const cells=Array.from({length:12},(_,i)=>{const mm=y+'-'+pad(i+1);const st=status(m,k,mm);const p=paidIn(m.id,k,mm);return`<div class="mo ${st==='ok'?'ok':st==='pt'?'pt':st==='no'&&mm<=ym?'no':st===null?'na':''}">${mShort(mm)}<b>${p?fmt(p):st==='ex'?'معفي':'—'}</b></div>`}).join('');
-    const e=expected(m,k,ym);const rem=e>0&&paidIn(m.id,k,ym)<e;
+    const st0=status(m,k,ym);const rem=st0==='no'||st0==='pt';
     return`<div class="card"><div class="row"><b>${esc(orgName(k))}</b><span class="muted" style="flex:none">${s.exempt?'معفي':fmt(curAmt(m,k))+' ج شهريًا'}${s.stop?' · متوقف':''}</span></div><div class="months">${cells}</div><div class="row"><button data-act="pay" data-mid="${esc(id)}" data-org="${esc(k)}">+ دفعة</button><button data-act="sub" data-mid="${esc(id)}" data-org="${esc(k)}">تغيير الاشتراك</button>${rem?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(remind(m,k,ym),m.phone))}">تذكير لطيف</a>`:''}</div></div>`}).join('');
   const other=orgs().filter(o=>o.kind!=='open'&&!subOrgs.includes(o.id));
   return`<button class="back" data-act="back">→ رجوع</button>
@@ -307,14 +307,14 @@ const DEF_TPL=`السلام عليكم ورحمة الله وبركاته يا {
 {التوقيع}`;
 const TAGS=[['{الاسم}','الاسم'],['{اشتراكك}','اشتراكك/اشتراك الأسرة'],['{الجهة}','الجهة'],['{الاشتراك}','الاشتراك الشهري'],['{الحالة}','سطر الحالة'],['{الأشهر}','الأشهر غير المسجلة'],['{المتبقي}','المبلغ المتبقي'],['{واصل_حتى}','واصل حتى'],['{الرصيد}','رصيد الجهة'],['{الحساب}','رقم بنكك'],['{التوقيع}','التوقيع']];
 function arrears(m,org,upto){upto=upto||ymOf(today());const j=joinOf(m,org);if(!j)return{months:[],due:0,until:''};let ym=upto.slice(0,4)+'-01';if(j>ym)ym=j;const months=[];let due=0;
-  for(;ym<=upto;ym=ymAdd(ym,1)){const e=expected(m,org,ym);if(e>0){const p=paidIn(m.id,org,ym);if(p<e){months.push(ym);due+=e-p}}}
-  let u='',k=j;for(let i=0;i<120;i++,k=ymAdd(k,1)){const e=expected(m,org,k);if(e===null&&k>upto)break;if(e>0&&paidIn(m.id,org,k)<e)break;if(e>0)u=k}
+  const ex=!!m.subs[org].exempt;for(;ym<=upto;ym=ymAdd(ym,1)){const e=expected(m,org,ym);if(e===null||ex)continue;const p=paidIn(m.id,org,ym);if(e>0?p<e:p===0){months.push(ym);due+=Math.max(0,e-p)}}
+  let u='',k=j;for(let i=0;i<120;i++,k=ymAdd(k,1)){const e=expected(m,org,k);if(e===null){if(k>upto)break;continue}const p=paidIn(m.id,org,k);if(!ex&&(e>0?p<e:p===0))break;if(p>0||e>0)u=k}
   return{months,due,until:u}}
-function fill(tpl,m,org,upto){const c=conf();const a=arrears(m,org,upto);const fam=m.type==='family';const w=String(fam&&m.rep?m.rep:m.name).trim().split(/\s+/);const first=/^(أسرة|اسرة|آل|ال|عائلة|أبو|ابو|عبد|أم|ام)$/.test(w[0])&&w[1]?w[0]+' '+w[1]:w[0];
-  const ms=a.months.map(mShort).join('، ');
-  const state=m.subs?.[org]?.exempt?'جزاك الله خيرًا على مشاركتك معنا.':a.months.length?`المتبقي إن تيسّر لك ودون أي حرج: ${fmt(a.due)} جنيه عن ${a.months.length===1?'شهر':'أشهر'} ${ms}.`:`جزاك الله خيرًا، اشتراكك واصل${a.until?` حتى ${ymName(a.until)}`:''}.`;
-  const V2={'{اشتراكك}':fam?'اشتراك '+(/^(أسرة|اسرة|آل|عائلة)/.test(m.name)?m.name:'أسرة '+m.name):'اشتراكك','{الاسم}':first,'{الاسم_كامل}':m.name,'{الجهة}':orgName(org),'{الاشتراك}':fmt(curAmt(m,org)),'{الحالة}':state,'{الأشهر}':ms||'لا يوجد','{المتبقي}':fmt(a.due),'{واصل_حتى}':a.until?ymName(a.until):'—','{الرصيد}':fmt(bal(org)),'{الحساب}':c.acct?`التحويل عبر بنكك على الحساب ${c.acct}${c.holder?` باسم ${c.holder}`:''}.`:'','{التوقيع}':c.sig||''};
-  return tpl.split('\n').map(l=>{const had=/\{[^{}]+\}/.test(l);const r=l.replace(/\{[^{}]+\}/g,t=>t in V2?V2[t]:t);return had&&!r.trim()?null:r}).filter(l=>l!==null).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
+function fill(tpl,m,org,upto){const c=conf();const a=arrears(m,org,upto);const fam=m.type==='family';const w=String(fam&&m.rep?m.rep:m.name).trim().split(/\s+/);const famNoRep=fam&&!m.rep;const first=/^(أسرة|اسرة|آل|ال|عائلة|أبو|ابو|عبد|أم|ام)$/.test(w[0])&&w[1]?w[0]+' '+w[1]:w[0];
+  const consec=a.months.every((x,i)=>!i||ymAdd(a.months[i-1],1)===x);const ms=a.months.length>2&&consec?`من ${mShort(a.months[0])} إلى ${mShort(a.months[a.months.length-1])}`:a.months.map(mShort).join('، ');
+  const state=m.subs?.[org]?.exempt?'جزاك الله خيرًا على مشاركتك معنا.':a.months.length?(a.due>0?`المتبقي إن تيسّر لك ودون أي حرج: ${fmt(a.due)} جنيه عن ${a.months.length===1?'شهر':'أشهر'} ${ms}.`:`لم يُسجَّل لك اشتراك عن ${a.months.length===1?'شهر':'أشهر'} ${ms}، إن تيسّر لك ودون أي حرج.`):`جزاك الله خيرًا، اشتراكك واصل${a.until?` حتى ${ymName(a.until)}`:''}.`;
+  const amt0=!curAmt(m,org);const V2={'{اشتراكك}':fam?'اشتراك '+(/^(أسرة|اسرة|آل|عائلة)/.test(m.name)?m.name:'أسرة '+m.name):'اشتراكك','{الاسم}':famNoRep?m.name:first,'{الاسم_كامل}':m.name,'{الجهة}':orgName(org),'{الاشتراك}':fmt(curAmt(m,org)),'{الحالة}':state,'{الأشهر}':ms||'لا يوجد','{المتبقي}':fmt(a.due),'{واصل_حتى}':a.until?ymName(a.until):'—','{الرصيد}':fmt(bal(org)),'{الحساب}':c.acct?`التحويل عبر بنكك على الحساب ${c.acct}${c.holder?` باسم ${c.holder}`:''}.`:'','{التوقيع}':c.sig||''};
+  return tpl.split('\n').map(l=>{if(amt0&&l.includes('{الاشتراك}'))return null;const had=/\{[^{}]+\}/.test(l);const r=l.replace(/\{[^{}]+\}/g,t=>t in V2?V2[t]:t);return had&&!r.trim()?null:r}).filter(l=>l!==null).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
 const tplOf=()=>conf().tpl||DEF_TPL;
 function remind(m,org,ym){return fill(tplOf(),m,org,ym)}
 function stData(){const org=V.stOrg,ym=V.stYm;const R={ok:[],pt:[],no:[],ex:[]};
@@ -546,10 +546,19 @@ function settingsSheet(){const c=conf();
   <label for="c-h">اسم صاحب الحساب</label><input id="c-h" value="${esc(c.holder)}">
   <label for="c-s">التوقيع في آخر الرسائل</label><input id="c-s" value="${esc(c.sig)}" placeholder="أخوكم مصعب">
   <div class="save"><button class="pri" data-act="csave">حفظ</button><button data-act="xlsx">تنزيل كل البيانات في ملف Excel</button><button data-act="backup">نسخ نسخة احتياطية من كل البيانات</button></div>
+  <label for="c-f">استيراد ملف بيانات جاهز (مثل كشف دفتر قديم)</label><input id="c-f" type="file" accept=".json,application/json">
   <p class="muted">${mode==='sb'?'البيانات محفوظة على الإنترنت وتظهر من أي جهاز بعد الدخول بالرمز.':'نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط.'}</p>${mode==='sb'?'<button data-act="logout" style="width:100%">تسجيل الخروج من هذا الجهاز</button>':''}`,{
     csave:async()=>{await put('settings',{...conf(),acct:$('#c-a').value.trim(),holder:$('#c-h').value.trim(),sig:$('#c-s').value.trim()},'main');closeSheet();toast('حُفظت الإعدادات')},
     logout:async()=>{await sb.auth.signOut();location.reload()},
-    backup:()=>{const o={};C.forEach(k=>o[k]=Object.fromEntries(S[k]));copy(JSON.stringify(o))}})}
+    backup:()=>{const o={};C.forEach(k=>o[k]=Object.fromEntries(S[k]));copy(JSON.stringify(o))}},()=>{$('#c-f').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let P;try{P=JSON.parse(await f.text())}catch(x){return toast('الملف غير صالح')}
+      if(!P||P.dafter_import!==1||!Array.isArray(P.members))return toast('هذا ليس ملف استيراد للدفتر');const np=P.members.reduce((a,r)=>a+Object.keys(r.paid||{}).length,0),tot=P.members.reduce((a,r)=>a+Object.values(r.paid||{}).reduce((x,y)=>x+ +y,0),0);
+      confirmSheet(`سيُضاف إلى «${P.org}» ${P.members.length} مشترك و${np} دفعة مجموعها ${fmt(tot)} ج. الدفعات المستوردة سابقًا لا تتكرر. متابعة؟`,async()=>{const r=await importPack(P);toast(`تم: ${r.m} مشترك و${r.p} دفعة جديدة`)},'نعم، استورد')})})}
+async function importPack(P){let oid=[...S.orgs.values()].find(o=>norm(o.name)===norm(P.org))?.id;if(!oid)oid=await put('orgs',{name:P.org,kind:'subs',opening:0,ts:Date.now()});
+  const byName=new Map([...S.members.values()].map(m=>[norm(m.name),m]));let cm=0,cp=0;quiet=true;
+  try{for(const[i,r]of P.members.entries()){let m=byName.get(norm(r.name));const subs={...(m?.subs||{})};const fresh=!m;if(!subs[oid])subs[oid]={hist:r.hist||[{from:Object.keys(r.paid||{}).sort()[0]||ymOf(today()),amt:0}]};
+      m={...(m||{name:r.name,type:r.type||'person',rep:r.rep||'',phone:r.phone||'',ts:Date.now()+i}),subs};if(fresh||!m.id)m.id=await put('members',m);else await put('members',m,m.id);byName.set(norm(r.name),m);cm++;
+      for(const[ym,amt]of Object.entries(r.paid||{})){if(!(+amt>0))continue;const pid='imp-'+m.id+'-'+oid+'-'+ym;if(S.pays.has(pid))continue;await put('pays',{kind:'sub',mid:m.id,org:oid,amt:+amt,date:ym+'-15',alloc:{[ym]:+amt},note:'من الدفتر الورقي',ts:Date.now()},pid);cp++}}}
+  finally{quiet=false;derive();lastKey='';render()}return{m:cm,p:cp}}
 const SENT=new Set();
 function bulkSheet(pre){const os=orgs().filter(o=>o.kind!=='open');if(!os.length)return toast('أضف جهة بأعضاء ثابتين أولًا');
   let org=pre||V.stOrg;if(!os.some(o=>o.id===org))org=os[0].id;let who='due';
@@ -575,7 +584,7 @@ function bulkSheet(pre){const os=orgs().filter(o=>o.kind!=='open');if(!os.length
     $('#b-h').textContent=`${withP.length} عضو لهم رقم · بقي ${left}`+(noP?` · ${noP} بلا رقم`:'');
     $('#b-l').innerHTML=withP.map(m=>{const s=SENT.has(m.id+'|'+org);const a=arrears(m,org);return`<li${s?' style="opacity:.5"':''}><div class="t"><b>${esc(m.name)}</b><span>${a.months.length?`متبقي ${fmt(a.due)} · ${a.months.map(mShort).join('، ')}`:'واصل'}</span></div>${s?'<span class="tag">أُرسلت</span>':`<a class="btn wa" target="_blank" rel="noopener" data-act="bsent" data-id="${esc(m.id)}" href="${esc(wa(fill(tpl,m,org),m.phone))}">إرسال</a>`}</li>`}).join('')+(noP?`<li class="muted">${noP} عضو بلا رقم واتساب، أضف أرقامهم من صفحة العضو.</li>`:'')}
 }
-function confirmSheet(msg,fn){openSheet('تأكيد',`<p>${esc(msg)}</p><div class="save"><button class="pri" data-act="yes">نعم، احذف</button><button data-act="close">إلغاء</button></div>`,{yes:async()=>{closeSheet();await fn()}})}
+function confirmSheet(msg,fn,ok){openSheet('تأكيد',`<p>${esc(msg)}</p><div class="save"><button class="pri" data-act="yes">${esc(ok||'نعم، احذف')}</button><button data-act="close">إلغاء</button></div>`,{yes:async()=>{closeSheet();await fn()}})}
 
 /* ---------- excel ---------- */
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
