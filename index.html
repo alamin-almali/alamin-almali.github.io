@@ -220,7 +220,7 @@ function banner(t){$('#banner').textContent=t||''}
 let IDX={};
 function derive(){IDX={};for(const p of S.pays.values()){if(!p.mid||!p.alloc)continue;const o=IDX[p.mid+'|'+p.org]||(IDX[p.mid+'|'+p.org]={});for(const[ym,a]of Object.entries(p.alloc))o[ym]=(o[ym]||0)+ +a}}
 const orgs=()=>[...S.orgs.values()].sort((a,b)=>(a.ts||0)-(b.ts||0));
-const orgName=id=>S.orgs.get(id)?.name||'جهة محذوفة';
+const orgName=id=>id?S.orgs.get(id)?.name||'جهة محذوفة':'';
 const isOpen=id=>S.orgs.get(id)?.kind==='open';
 const conf=()=>S.settings.get('main')||{};
 const members=()=>[...S.members.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
@@ -285,7 +285,7 @@ function orgCard(o){const b=bal(o.id),ym=ymOf(today());const ms=[...S.members.va
 function homeView(){
   const os=orgs();
   if(!os.length)return`<div class="total"><small>أهلًا بك</small><b style="font-size:28px">لنبدأ بالجهات</b><div>أضف كل جهة تتابع حسابها، واكتب رصيدها الموجود الآن.</div></div><div class="empty"><button class="pri" data-act="neworg">+ أضف أول جهة</button></div>`;
-  const ym=ymOf(today());const tot=os.reduce((a,o)=>a+bal(o.id),0);const io=monthIO(ym);
+  const ym=ymOf(today());const tot=os.reduce((a,o)=>a+bal(o.id),0)+projs().reduce((a,p)=>a+projData(p.id).bal,0);const io=monthIO(ym);
   return`<div class="total"><small>كل ما في حساب بنكك</small><b>${N(tot)}</b></div>
   <div class="boxes"><button class="box bin" data-act="pay"><span class="l"><i>+</i>وارد ${mShort(ym)}</span><b class="n">${fmt(io.i)}</b><span class="btn">+ تسجيل دفعة</span></button><button class="box bout" data-act="exp"><span class="l"><i>−</i>منصرف ${mShort(ym)}</span><b class="n">${fmt(io.e)}</b><span class="btn">− تسجيل مصروف</span></button></div>
   <div class="sec"><h2>الجهات</h2><button data-act="neworg">إضافة جهة</button></div>
@@ -329,7 +329,7 @@ function expsView(){const ym=V.xYm||ymOf(today());const org=V.xOrg||'all';const 
   <button class="act bout" style="width:100%;margin-top:10px" data-act="exp"${org!=='all'?` data-org="${esc(org)}"`:''}><i>−</i>تسجيل مصروف</button>
   <div class="tabs"><button data-act="xorg" data-id="all" class="${org==='all'?'on':''}">كل الجهات</button>${os.map(o=>`<button data-act="xorg" data-id="${esc(o.id)}" class="${org===o.id?'on':''}">${esc(o.name)}</button>`).join('')}</div>
   <div class="monthbar"><button data-act="xym" data-d="-1" aria-label="الشهر السابق">›</button><b>${ymName(ym)}</b><button data-act="xym" data-d="1" aria-label="الشهر التالي">‹</button><button data-act="xlsx">تصدير</button></div>
-  <ul class="list">${xs.map(x=>`<li class="tap" data-act="editexp" data-id="${esc(x.id)}"><div class="dl"><b class="n">${+x.date.slice(8)}</b>${mShort(x.date.slice(0,7))}</div><div class="t"><b>${esc(x.desc||'مصروف')}${x.ben?' · '+esc(x.ben):''}</b><span>${org==='all'?esc(orgName(x.org)):''}${x.appr?(org==='all'?' · ':'')+'اعتمده '+esc(x.appr):''}${x.note?' · '+esc(x.note):''}</span></div><span class="amt out n">${fmt(x.amt)}</span></li>`).join('')||'<li class="muted">لا توجد منصرفات في هذا الشهر.</li>'}</ul>`}
+  <ul class="list">${xs.map(x=>`<li class="tap" data-act="editexp" data-id="${esc(x.id)}"><div class="dl"><b class="n">${+x.date.slice(8)}</b>${mShort(x.date.slice(0,7))}</div><div class="t"><b>${esc(x.desc||'مصروف')}${x.ben?' · '+esc(x.ben):''}</b><span>${org==='all'?esc(x.proj?S.projs.get(x.proj)?.name||'':orgName(x.org)):''}${x.appr?(org==='all'?' · ':'')+'اعتمده '+esc(x.appr):''}${x.note?' · '+esc(x.note):''}</span></div><span class="amt out n">${fmt(x.amt)}</span></li>`).join('')||'<li class="muted">لا توجد منصرفات في هذا الشهر.</li>'}</ul>`}
 
 function membersView(){
   const q=norm(V.memQ),qd=digits(V.memQ).replace(/\D/g,'');const ym=ymOf(today());
@@ -429,12 +429,12 @@ let SH={};
 function openSheet(title,html,acts={},mount){SH=acts;$('#sh-t').textContent=title;$('#sh-b').innerHTML=html;$('#sheet').hidden=false;document.body.style.overflow='hidden';mount&&mount()}
 function closeSheet(){$('#sheet').hidden=true;SH={};document.body.style.overflow=''}
 function orgChips(sel,filter){return orgs().filter(filter||(()=>true)).map(o=>`<button class="chip${sel===o.id?' on':''}" data-act="porg" data-id="${esc(o.id)}">${esc(o.name)}</button>`).join('')}
-function projSelect(org,sel){const ps=[...S.projs.values()].filter(p=>p.org===org&&!p.done);if(!ps.length)return'';return`<label for="x-proj">المشروع (اختياري)</label><select id="x-proj"><option value="">عام، بدون مشروع</option>${ps.map(p=>`<option value="${esc(p.id)}"${sel===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`}
+function projSelect(org,sel){return'';const ps=[...S.projs.values()].filter(p=>p.org===org&&!p.done);if(!ps.length)return'';return`<label for="x-proj">المشروع (اختياري)</label><select id="x-proj"><option value="">عام، بدون مشروع</option>${ps.map(p=>`<option value="${esc(p.id)}"${sel===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`}
 
 const KP=['1','2','3','4','5','6','7','8','9','000','0','del'].map(k=>`<button data-act="kp" data-k="${k}" aria-label="${k==='del'?'مسح':k}">${k==='del'?'⌫':k}</button>`).join('');
 function paySheet(pre={}){
   if(!S.orgs.size)return toast('أضف جهة أولًا');
-  const st={mid:pre.mid||null,org:pre.org||(S.orgs.size===1?orgs()[0].id:null),kind:'sub'};
+  const st={mid:pre.mid||null,org:pre.proj?'':pre.org||(S.orgs.size===1?orgs()[0].id:null),kind:'sub'};
   if(st.org&&isOpen(st.org)&&!st.mid)st.kind='don';if(pre.proj)st.kind='don';
   openSheet(pre.proj?'مساهمة في '+(S.projs.get(pre.proj)?.name||''):'دفعة جديدة',`
   ${pre.mid||pre.proj?'':'<div class="seg"><button data-act="pk" data-k="sub">اشتراك عضو</button><button data-act="pk" data-k="don">تبرع</button></div>'}
@@ -458,7 +458,7 @@ function paySheet(pre={}){
     qa:el=>{$('#p-amt').value=fmt(+el.dataset.v);prev()},
     psave:async el=>{
       const amt=num($('#p-amt').value),date=$('#p-date').value||today(),note=$('#p-note').value.trim();
-      if(st.kind==='sub'&&!st.mid)return toast('اختر العضو');if(!st.org)return toast('اختر الجهة');if(!(amt>0))return toast('اكتب المبلغ');
+      if(st.kind==='sub'&&!st.mid)return toast('اختر العضو');if(!st.org&&!pre.proj)return toast('اختر الجهة');if(!(amt>0))return toast('اكتب المبلغ');
       if(st.kind==='sub'){
         let m=S.members.get(st.mid);const start=$('#p-start').value||ymOf(date);
         if(!m.subs?.[st.org]){const mon=num($('#p-m')?.value);if(!(mon>0))return toast('اكتب اشتراكه الشهري في هذه الجهة');m={...m,subs:{...(m.subs||{}),[st.org]:{hist:[{from:start,amt:mon}]}}};await put('members',m,m.id)}
@@ -466,9 +466,9 @@ function paySheet(pre={}){
         await put('pays',{kind:'sub',mid:st.mid,org:st.org,amt,date,alloc,note,ts:Date.now()});
         toast(`سُجِّل ${money(amt)} لـ${m.name}، ${allocLabel(alloc)}`);
       }else{
-        const name=$('#p-n')?.value.trim()||'';const proj=$('#x-proj')?.value||'';
+        const name=$('#p-n')?.value.trim()||'';const proj=pre.proj||'';
         await put('pays',{kind:'don',name,mid:st.mid||'',org:st.org,proj,amt,date,note,ts:Date.now()});
-        toast(`سُجِّل تبرع ${money(amt)} في ${orgName(st.org)}`)}
+        toast(pre.proj?`سُجّلت مساهمة ${money(amt)} في ${S.projs.get(pre.proj)?.name}`:`سُجِّل تبرع ${money(amt)} في ${orgName(st.org)}`)}
       if(el.dataset.again){st.mid=null;$('#p-amt').value='';$('#p-note').value='';draw(true);$('#p-s')?.focus()}else closeSheet()}
   },()=>draw(true));
   function draw(full){
@@ -496,7 +496,7 @@ function paySheet(pre={}){
     const ms=members().filter(m=>norm(m.name).includes(q)).slice(0,8);
     r.innerHTML=ms.map(m=>`<li><button data-act="pick" data-id="${esc(m.id)}"><b>${esc(m.name)}</b> <span class="muted">${Object.keys(m.subs||{}).filter(k=>S.orgs.has(k)).map(k=>esc(orgName(k))).join('، ')}</span></button></li>`).join('')+`<li><button data-act="newm">+ عضو جديد باسم «${esc($('#p-s').value.trim())}»</button></li>`}
   function prev(){const p=$('#p-prev');const amt=num($('#p-amt').value);
-    if(st.kind!=='sub'||!st.mid||!st.org){p.innerHTML=st.kind==='don'&&st.org&&amt>0?`<div class="hint">الرصيد بعد الدفعة: ${money(bal(st.org)+amt)}</div>`:'';return}
+    if(st.kind!=='sub'||!st.mid||!st.org){p.innerHTML=pre.proj&&amt>0?`<div class="hint">رصيد النفرة بعدها: ${money(projData(pre.proj).bal+amt)}</div>`:st.kind==='don'&&st.org&&amt>0?`<div class="hint">الرصيد بعد الدفعة: ${money(bal(st.org)+amt)}</div>`:'';return}
     let m=S.members.get(st.mid);const start=$('#p-start').value||ymOf($('#p-date').value||today());
     if(!m.subs?.[st.org]){const mon=num($('#p-m')?.value);if(!(mon>0)){p.innerHTML='';return}m={...m,subs:{...m.subs,[st.org]:{hist:[{from:start,amt:mon}]}}}}
     const al=amt>0?allocate(m,st.org,amt,start):{};const ks=Object.keys(al).sort();const y=(ks[0]||start).slice(0,4);const cur=ymOf(today());
@@ -508,10 +508,10 @@ function paySheet(pre={}){
 function expSheet(pre={}){
   if(!S.orgs.size)return toast('أضف جهة أولًا');
   const x=pre.id?S.exps.get(pre.id):null;
-  const st={org:x?.org||pre.org||(S.orgs.size===1?orgs()[0].id:null)};
+  const PJ=x?.proj||pre.proj||'';const st={org:PJ?'':x?.org||pre.org||(S.orgs.size===1?orgs()[0].id:null)};
   const uniq=k=>[...new Set([...S.exps.values()].sort((a,b)=>(b.ts||0)-(a.ts||0)).map(e=>String(e[k]||'').trim()).filter(Boolean))].slice(0,40);
   const dl=(id,k)=>`<datalist id="${id}">${uniq(k).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
-  openSheet(x?'تعديل مصروف':pre.proj?'مصروف على '+(S.projs.get(pre.proj)?.name||''):'مصروف جديد',`<div id="e-org" class="chips" style="margin-top:6px"${pre.proj?' hidden':''}></div>
+  openSheet(x?'تعديل مصروف':PJ?'مصروف على '+(S.projs.get(PJ)?.name||''):'مصروف جديد',`<div id="e-org" class="chips" style="margin-top:6px"${PJ?' hidden':''}></div>
   <input id="e-amt" class="amtin red" inputmode="none" autocomplete="off" placeholder="0" aria-label="المبلغ" value="${x?fmt(x.amt):''}">
   <div id="e-prev" class="hint"></div>
   <div class="kp">${KP}</div>
@@ -525,13 +525,13 @@ function expSheet(pre={}){
   <div id="e-proj"></div>
   <div class="save"><button class="pri red" data-act="esave">حفظ المصروف</button>${x?'<button data-act="edel">حذف المصروف</button>':''}</div>`,{
     porg:el=>{st.org=el.dataset.id;draw()},
-    esave:async()=>{const amt=num($('#e-amt').value);if(!st.org)return toast('اختر الجهة');if(!(amt>0))return toast('اكتب المبلغ');const desc=$('#e-desc').value.trim();if(!desc)return toast('اكتب السبب');
-      await put('exps',{...(x||{}),org:st.org,amt,desc,ben:$('#e-ben').value.trim(),appr:$('#e-appr').value.trim(),note:$('#e-note').value.trim(),date:$('#e-date').value||today(),proj:$('#x-proj')?.value||'',ts:x?.ts||Date.now()},x?.id);
-      closeSheet();toast(`سُجِّل مصروف ${money(amt)}، رصيد ${orgName(st.org)} الآن ${money(bal(st.org))}`)},
+    esave:async()=>{const amt=num($('#e-amt').value);if(!st.org&&!PJ)return toast('اختر الجهة');if(!(amt>0))return toast('اكتب المبلغ');const desc=$('#e-desc').value.trim();if(!desc)return toast('اكتب السبب');
+      await put('exps',{...(x||{}),org:st.org,amt,desc,ben:$('#e-ben').value.trim(),appr:$('#e-appr').value.trim(),note:$('#e-note').value.trim(),date:$('#e-date').value||today(),proj:PJ,ts:x?.ts||Date.now()},x?.id);
+      closeSheet();toast(PJ?`سُجِّل مصروف ${money(amt)}، رصيد النفرة الآن ${money(projData(PJ).bal)}`:`سُجِّل مصروف ${money(amt)}، رصيد ${orgName(st.org)} الآن ${money(bal(st.org))}`)},
     edel:()=>confirmSheet(`حذف مصروف ${fmt(x.amt)} (${x.desc})؟`,async()=>{await del('exps',x.id);toast('حُذف المصروف','تراجع',()=>put('exps',x,x.id))})
   },draw);
   function draw(){$('#e-org').innerHTML=orgChips(st.org);$('#e-proj').innerHTML=st.org?projSelect(st.org,x?.proj||pre.proj):'';prev()}
-  function prev(){const a=num($('#e-amt').value);const p=$('#e-prev');if(!st.org){p.innerHTML='اختر الجهة التي خرج منها المبلغ';return}const b=bal(st.org)+(x&&x.org===st.org?+x.amt:0);const after=b-(a||0);p.innerHTML=`رصيد ${esc(orgName(st.org))} بعده: <span class="n">${fmt(after)}</span> ج.س${after<0?'<div class="warn">تنبيه: الرصيد سيصير بالسالب.</div>':''}`}
+  function prev(){const a=num($('#e-amt').value);const p=$('#e-prev');if(PJ){const b=projData(PJ).bal+(x?+x.amt:0)-(a||0);p.innerHTML=`رصيد النفرة بعده: <span class="n">${fmt(b)}</span> ج.س`;return}if(!st.org){p.innerHTML='اختر الجهة التي خرج منها المبلغ';return}const b=bal(st.org)+(x&&x.org===st.org?+x.amt:0);const after=b-(a||0);p.innerHTML=`رصيد ${esc(orgName(st.org))} بعده: <span class="n">${fmt(after)}</span> ج.س${after<0?'<div class="warn">تنبيه: الرصيد سيصير بالسالب.</div>':''}`}
   $('#e-amt').addEventListener('input',prev);
 }
 const ICAT=d=>/ألف الجمعة/.test(d)?'ألف الجمعة':/ميزانية|محول|تحويل|متبقي حساب/.test(d)?'تحويلات':/مغترب/.test(d)?'اشتراكات المغتربين':/فاعل/.test(d)?'فاعلو الخير':/غرامات/.test(d)?'غرامات إدارية':'تبرعات الأفراد والأسر';
@@ -543,7 +543,7 @@ function projData(pid){const ins=[],outs=[];for(const x of S.pays.values())if(x.
   const all=[...ins,...outs].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0));return{ins,outs,inc,sp,bal:inc-sp,donors:names.size,all,first:all[0]?.date,last:all[all.length-1]?.date}}
 function covOf(p,d){const g=+p.goal||0;if(g)return{pct:d.inc/g*100,lab:`جُمع ${fmt(Math.round(d.inc/g*100))}% من المطلوب ${fmt(g)}`};if(d.sp>0)return{pct:d.inc/d.sp*100,lab:`غطّت المساهمات ${(d.inc/d.sp*100).toFixed(1)}% من التكلفة`};return null}
 function projCard(p){const d=projData(p.id);const cv=covOf(p,d);
-  return`<button class="org pj" style="--oc:${d.bal<0?'var(--outI)':'var(--inI)'}" data-act="proj" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}${p.done?' <span class="tag">مكتمل</span>':''}</span><span class="b${d.bal<0?' neg':''}"><span class="n">${d.bal<0?'−':''}${fmt(Math.abs(d.bal))}</span></span><span class="m">${esc(orgName(p.org))} · ${d.bal<0?'عجز':'رصيد'}${cv?' · '+cv.lab:''}</span>${cv?`<span class="covb"><i style="width:${Math.min(100,cv.pct)}%"></i></span>`:''}<span class="go">‹</span></button>`}
+  return`<button class="org pj" style="--oc:${d.bal<0?'var(--outI)':'var(--inI)'}" data-act="proj" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}${p.done?' <span class="tag">مكتمل</span>':''}</span><span class="b${d.bal<0?' neg':''}"><span class="n">${d.bal<0?'−':''}${fmt(Math.abs(d.bal))}</span></span><span class="m">${p.org?esc(orgName(p.org))+' · ':''}${d.bal<0?'عجز':'رصيد'}${cv?' · '+cv.lab:''}</span>${cv?`<span class="covb"><i style="width:${Math.min(100,cv.pct)}%"></i></span>`:''}<span class="go">‹</span></button>`}
 function projView(pid){const p=S.projs.get(pid);if(!p)return'<button class="back" data-act="back">→ رجوع</button><p>هذا المشروع غير موجود.</p>';const d=projData(pid);const cv=covOf(p,d);const neg=d.bal<0;
   const t=V.ptab||'in';const tb=(k,l)=>`<button data-act="ptab" data-k="${k}" class="${t===k?'on':''}">${l}</button>`;
   let inner;
@@ -552,13 +552,13 @@ function projView(pid){const p=S.projs.get(pid);if(!p)return'<button class="back
     <button class="pri" style="width:100%;min-height:52px" data-act="preport" data-id="${esc(pid)}">التقرير الكامل للطباعة أو PDF</button>
     <div class="row" style="margin-top:8px"><a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(projText(pid)))}">إرسال الملخص في واتساب</a><button data-act="pcopy" data-id="${esc(pid)}">نسخ الملخص</button></div>`}
   else inner=moveList((t==='in'?d.ins:d.outs).slice().reverse(),false,400);
-  return`<button class="back" data-act="org" data-id="${esc(p.org)}">→ ${esc(orgName(p.org))}</button>
+  return`${p.org?`<button class="back" data-act="org" data-id="${esc(p.org)}">→ ${esc(orgName(p.org))}</button>`:'<button class="back" data-act="back">→ رجوع</button>'}
   <div class="otitle"><h2>${esc(p.name)}</h2><button data-act="editproj" data-id="${esc(pid)}">تعديل</button></div>
-  <div class="muted">${d.first?'من '+dName(d.first)+' · ':''}${d.all.length} عملية${p.done?' · مكتمل':''}</div>
+  <div class="muted">حساب مستقل${p.org?' · تابعة لـ'+esc(orgName(p.org)):''} · ${d.first?'من '+dName(d.first)+' · ':''}${d.all.length} عملية${p.done?' · مكتمل':''}</div>
   <div class="obal" style="${neg?'background:var(--outB);color:var(--outT)':'background:var(--inB);color:var(--inT)'}"><small>${neg?'العجز الآن':'الرصيد الآن'}</small><div class="big"><span class="n">${neg?'−':''}${fmt(Math.abs(d.bal))}</span><span class="cur">ج.س</span></div>
   ${cv?`<div class="covb"><i style="width:${Math.min(100,cv.pct)}%"></i></div><div style="font-size:12.5px">${cv.lab}</div>`:''}
   <div class="ks"><div>الوارد<b class="n">${fmt(d.inc)}</b></div><div>المنصرف<b class="n">${fmt(d.sp)}</b></div><div>المساهمون<b class="n">${d.donors}</b></div></div></div>
-  <div class="acts3"><button class="act bin" data-act="pay" data-org="${esc(p.org)}" data-proj="${esc(pid)}"><i>+</i>مساهمة</button><button class="act bout" data-act="exp" data-org="${esc(p.org)}" data-proj="${esc(pid)}"><i>−</i>مصروف</button><button class="act btr" data-act="ptrans" data-id="${esc(pid)}"><i>⇄</i>تحويل</button></div>
+  <div class="acts3"><button class="act bin" data-act="pay" data-proj="${esc(pid)}"><i>+</i>مساهمة</button><button class="act bout" data-act="exp" data-proj="${esc(pid)}"><i>−</i>مصروف</button><button class="act btr" data-act="ptrans" data-id="${esc(pid)}"><i>⇄</i>تحويل</button></div>
   <div class="tabs">${tb('in','الوارد '+d.ins.length)}${tb('out','المصروفات '+d.outs.length)}${tb('rp','التقرير')}</div>${inner}`}
 function groupCat(xs){const m=new Map();for(const x of xs){const k=pCat(x);const o=m.get(k)||{v:0,n:0};o.v+=+x.amt;o.n++;m.set(k,o)}return[...m.entries()].sort((a,b)=>b[1].v-a[1].v)}
 function catBars(cs,tot,cl){if(!cs.length)return'<p class="muted">لا شيء بعد.</p>';const mx=cs[0][1].v||1;return cs.map(([k,o])=>`<div class="cbar"><span>${esc(k)} <small>(${o.n})</small></span><b class="n">${fmt(o.v)}</b><div class="cb"><i class="${cl}" style="width:${o.v/mx*100}%"></i></div></div>`).join('')}
@@ -579,7 +579,7 @@ function projReport(pid){const p=S.projs.get(pid),d=projData(pid);const neg=d.ba
   const r=['Regular','Bold'];const ff=r.map((w,i)=>`@font-face{font-family:D;src:url(${F('thmanyahsans-'+w+'.woff2')});font-weight:${i?700:400};unicode-range:U+0030-0039,U+002C-002F,U+0025,U+002B,U+2212}@font-face{font-family:D;src:url(${F('thmanyahseriftext-'+w+'.woff2')});font-weight:${i?700:400};unicode-range:U+0000-002B,U+003A-2211,U+2213-FFFF}`).join('');
   const html=`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير ${esc(p.name)}</title><style>${ff}${REPORT_CSS}</style></head><body>
   <div class="tb"><button onclick="print()">طباعة أو حفظ PDF</button><button onclick="close()">إغلاق</button></div>
-  <div class="hd"><div class="t"><h1>تقرير ${esc(p.name)}</h1><p>${d.first?'من '+dName(d.first)+' إلى '+dName(d.last):''} · ${esc(orgName(p.org))}</p></div><small>بالجنيه السوداني<br>أُعدّ في ${dName(today())}</small></div>
+  <div class="hd"><div class="t"><h1>تقرير ${esc(p.name)}</h1><p>${d.first?'من '+dName(d.first)+' إلى '+dName(d.last):''}${p.org?' · '+esc(orgName(p.org)):''}</p></div><small>بالجنيه السوداني<br>أُعدّ في ${dName(today())}</small></div>
   <div class="kp"><div class="k k1"><small>إجمالي الإيرادات</small><b class="n">${fmt(d.inc)}</b><em>ج.س</em></div><div class="k k2"><small>إجمالي المصروفات</small><b class="n">${fmt(d.sp)}</b><em>ج.س</em></div><div class="k ${neg?'k3':'k4'}"><small>${neg?'العجز المتبقي':'الرصيد المتبقي'}</small><b class="n">${fmt(Math.abs(d.bal))}</b><em>ج.س</em></div></div>
   ${cv?`<div class="cov"><span>${cv.lab}</span><div class="bar"><i style="width:${Math.min(100,cv.pct).toFixed(1)}%"></i></div></div>`:''}
   <h2>مصادر الإيرادات</h2>${bars(ic,d.inc,IC,'مساهمة')}<h2>أوجه الصرف</h2>${bars(oc,d.sp,OC,'بند')}
@@ -610,18 +610,18 @@ table{width:100%;border-collapse:collapse}.mt td,.mt th{padding:5px 6px;border-b
 .end{margin-top:14px;background:#f4ecdc;color:#3b3424;border-radius:16px;padding:14px 18px;font-size:13px;line-height:1.9}.end b{color:#7a3328}.foot{margin-top:10px;font-size:10.5px;color:#9aa8aa;text-align:center}`;
 function transSheet(pid){const p=S.projs.get(pid);let src='';
   const opts=[...orgs().map(o=>[`o:${o.id}`,'الحساب العام لـ'+o.name]),...projs().filter(x=>x.id!==pid).map(x=>[`p:${x.id}`,x.name+' ('+orgName(x.org)+')']),['x:','مصدر خارج الدفتر']];
-  openSheet('تحويل إلى '+p.name,`<p class="muted">ينقل مبلغًا من حساب آخر إلى هذا المشروع، فيُخصم من المصدر ويُضاف هنا.</p><label for="t-s">من</label><select id="t-s"><option value="">اختر المصدر</option>${opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select><div id="t-xw" hidden><label for="t-x">اسم المصدر</label><input id="t-x" placeholder="مثلًا نفرة الرش الضبابي"></div>
+  openSheet('تحويل إلى '+p.name,`<p class="muted">ينقل مبلغًا من حساب آخر إلى هذه النفرة، فيُخصم من المصدر ويُضاف هنا.</p><label for="t-s">من</label><select id="t-s"><option value="">اختر المصدر</option>${opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select><div id="t-xw" hidden><label for="t-x">اسم المصدر</label><input id="t-x" placeholder="مثلًا نفرة الرش الضبابي"></div>
   <input id="t-amt" class="amtin" inputmode="none" placeholder="0" aria-label="المبلغ"><div class="kp">${KP}</div><label for="t-d">التاريخ</label><input id="t-d" type="date" value="${today()}">
   <div class="save"><button class="pri" data-act="tsave2">حفظ التحويل</button></div>`,{
     tsave2:async()=>{const s=$('#t-s').value,amt=num($('#t-amt').value),date=$('#t-d').value||today();if(!s)return toast('اختر المصدر');if(!(amt>0))return toast('اكتب المبلغ');
       const[k,id]=s.split(':');let fromName;
       if(k==='x'){fromName=$('#t-x').value.trim();if(!fromName)return toast('اكتب اسم المصدر')}
-      else{const org=k==='o'?id:S.projs.get(id).org;fromName=k==='o'?orgName(id):S.projs.get(id).name;await put('exps',{org,proj:k==='p'?id:'',amt,desc:'تحويل إلى '+p.name,cat:'تحويلات',date,tr:1,ts:Date.now()})}
-      await put('pays',{kind:'don',name:'محوّل من '+fromName,org:p.org,proj:pid,amt,date,cat:'تحويلات',tr:1,ts:Date.now()});closeSheet();toast('سُجّل التحويل')}
+      else{fromName=k==='o'?orgName(id):S.projs.get(id).name;await put('exps',{org:k==='o'?id:'',proj:k==='p'?id:'',amt,desc:'تحويل إلى '+p.name,cat:'تحويلات',date,tr:1,ts:Date.now()})}
+      await put('pays',{kind:'don',name:'محوّل من '+fromName,org:'',proj:pid,amt,date,cat:'تحويلات',tr:1,ts:Date.now()});closeSheet();toast('سُجّل التحويل')}
   },()=>$('#t-s').addEventListener('change',e=>{$('#t-xw').hidden=e.target.value!=='x:'}))}
-async function importProject(P,oid){let pj=[...S.projs.values()].find(p=>p.org===oid&&norm(p.name)===norm(P.project.name));let pid=pj?.id;
+async function importProject(P,oid){oid=oid||'';let pj=[...S.projs.values()].find(p=>norm(p.name)===norm(P.project.name));let pid=pj?.id;
   if(!pid)pid=await put('projs',{name:P.project.name,goal:+P.project.goal||0,org:oid,done:false,ts:Date.now()});if(!pid)return{n:0};
-  const PS=[],XS=[];P.rows.forEach((r,i)=>{const id='impj-'+pid+'-'+i;const base={org:oid,proj:pid,amt:+r.amt,date:r.date,cat:r.cat||'',ts:Date.now()+i};
+  const PS=[],XS=[];P.rows.forEach((r,i)=>{const id='impj-'+pid+'-'+i;const base={org:'',proj:pid,amt:+r.amt,date:r.date,cat:r.cat||'',ts:Date.now()+i};
     if(r.kind==='in'){if(!S.pays.has(id))PS.push([id,{...base,kind:'don',name:r.desc,tr:r.cat==='تحويلات'?1:0,note:''}])}else if(!S.exps.has(id))XS.push([id,{...base,desc:r.desc}])});
   quiet=true;try{toast('جارٍ الحفظ…');if(!await putMany('pays',PS))return{n:0};if(!await putMany('exps',XS))return{n:PS.length}}finally{quiet=false;derive();lastKey='';render()}return{n:PS.length+XS.length,pid}}
 
@@ -643,14 +643,14 @@ function orgSheet(id){
   },seg);
   function seg(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===kind));$('#o-h').textContent=kind==='open'?'مثل المسجد: متبرعون غير ثابتين، يُسجَّل المبلغ واسم المتبرع فقط.':'مثل السواعد والطوارئ: لكل عضو مبلغ شهري، ويظهر في الكشف من وصل ومن لم يُسجَّل.'}
 }
-function projSheet(org,id){const p=id?S.projs.get(id):{name:'',goal:0,org:org||(S.orgs.size===1?orgs()[0].id:'')};let po=p.org;
-  openSheet(id?'تعديل النفرة':'نفرة أو مشروع جديد',`<label>تحت أي جهة؟</label><div id="j-o" class="chips"></div>
+function projSheet(org,id){const p=id?S.projs.get(id):{name:'',goal:0,org:org||''};let po=p.org||'';
+  openSheet(id?'تعديل النفرة':'نفرة أو مشروع جديد',`<p class="muted">للنفرة حساب مستقل لا يدخل في رصيد أي جهة.</p><label>تابعة لجهة؟ (اختياري، للتنظيم فقط)</label><div id="j-o" class="chips"></div>
   <label for="j-n">الاسم</label><input id="j-n" value="${esc(p.name)}" placeholder="مثلًا نفرة صيانة المدارس" autocomplete="off">
   <label for="j-g">المبلغ المطلوب (اختياري)</label><input id="j-g" inputmode="decimal" value="${p.goal?esc(fmt(p.goal)):''}" placeholder="اتركه فارغًا إن لم يُحدَّد">
   ${id?`<label><input type="checkbox" id="j-d" style="width:auto;min-height:0"${p.done?' checked':''}> انتهت النفرة (تختفي من الرئيسية وتبقى في صفحة الجهة)</label>`:''}
   <div class="save"><button class="pri" data-act="jsave">${id?'حفظ':'إنشاء وفتح صفحتها'}</button>${id?'<button data-act="jdel">حذف</button>':''}</div>`,{
-    porg:el=>{po=el.dataset.id;$('#j-o').innerHTML=orgChips(po)},
-    jsave:async()=>{const name=$('#j-n').value.trim();if(!po)return toast('اختر الجهة');if(!name)return toast('اكتب الاسم');const nid=await put('projs',{...p,org:po,name,goal:num($('#j-g').value),done:!!$('#j-d')?.checked,ts:p.ts||Date.now()},id);closeSheet();if(!id&&nid){V.detail={type:'proj',id:nid};V.ptab=null;window.scrollTo(0,0);render()}},
+    porg:el=>{po=po===el.dataset.id?'':el.dataset.id;$('#j-o').innerHTML=orgChips(po)},
+    jsave:async()=>{const name=$('#j-n').value.trim();if(!name)return toast('اكتب الاسم');const nid=await put('projs',{...p,org:po,name,goal:num($('#j-g').value),done:!!$('#j-d')?.checked,ts:p.ts||Date.now()},id);closeSheet();if(!id&&nid){V.detail={type:'proj',id:nid};V.ptab=null;window.scrollTo(0,0);render()}},
     jdel:()=>{if([...S.pays.values(),...S.exps.values()].some(x=>x.proj===id))return toast('لها عمليات مسجلة. علّمها «انتهت» بدلًا من الحذف');confirmSheet('حذف النفرة؟',async()=>{await del('projs',id);V.detail=null;render()})}},()=>{$('#j-o').innerHTML=orgChips(po)})}
 function memSheet(id,org){const m=id?S.members.get(id):{name:'',phone:'',subs:{},type:'person'};const os=orgs().filter(o=>o.kind!=='open'&&(!org||o.id===org));const ym=ymOf(today());let ty=m.type||'person';
   openSheet(id?'تعديل البيانات':'إضافة أسرة أو فرد',`<div class="seg"><button data-act="mty" data-k="person">فرد</button><button data-act="mty" data-k="family">أسرة</button></div>
@@ -715,8 +715,8 @@ function settingsSheet(){const c=conf();
     csave:async()=>{await put('settings',{...conf(),acct:$('#c-a').value.trim(),holder:$('#c-h').value.trim(),sig:$('#c-s').value.trim()},'main');closeSheet();toast('حُفظت الإعدادات')},
     logout:async()=>{await sb.auth.signOut();location.reload()},
     backup:()=>{const o={};C.forEach(k=>o[k]=Object.fromEntries(S[k]));copy(JSON.stringify(o))}},()=>{$('#c-f').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let P;try{P=JSON.parse(await f.text())}catch(x){return toast('الملف غير صالح')}
-      if(P&&P.dafter_import===1&&P.kind==='project'&&Array.isArray(P.rows)){let oid=[...S.orgs.values()].find(o=>norm(o.name)===norm(P.org||''))?.id||'';const ni=P.rows.filter(r=>r.kind==='in').reduce((a,r)=>a+ +r.amt,0),no=P.rows.filter(r=>r.kind!=='in').reduce((a,r)=>a+ +r.amt,0);
-        return openSheet('استيراد '+P.project.name,`<p>${P.rows.length} عملية: وارد ${fmt(ni)} ومنصرف ${fmt(no)}.</p><label>تحت أي جهة تكون؟</label><div id="ip-o" class="chips"></div><p class="muted">العمليات المستوردة سابقًا لا تتكرر.</p><div class="save"><button class="pri" data-act="ipgo">استيراد</button></div>`,{porg:el=>{oid=el.dataset.id;$('#ip-o').innerHTML=orgChips(oid)},ipgo:async el=>{if(!oid)return toast('اختر الجهة');el.disabled=true;el.textContent='جارٍ الاستيراد…';const r=await importProject(P,oid);closeSheet();if(r.pid){V.detail={type:'proj',id:r.pid};V.ptab=null;render()}toast(`تم: ${r.n} عملية جديدة`)}},()=>{$('#ip-o').innerHTML=orgChips(oid)})}
+      if(P&&P.dafter_import===1&&P.kind==='project'&&Array.isArray(P.rows)){const ni=P.rows.filter(r=>r.kind==='in').reduce((a,r)=>a+ +r.amt,0),no=P.rows.filter(r=>r.kind!=='in').reduce((a,r)=>a+ +r.amt,0);
+        return confirmSheet(`استيراد «${P.project.name}» نفرةً بحساب مستقل: ${P.rows.length} عملية، وارد ${fmt(ni)} ومنصرف ${fmt(no)}. العمليات المستوردة سابقًا لا تتكرر.`,async()=>{const r=await importProject(P,'');if(r.pid){V.detail={type:'proj',id:r.pid};V.ptab=null;render()}toast(`تم: ${r.n} عملية جديدة`)},'نعم، استورد')}
       if(!P||P.dafter_import!==1||!Array.isArray(P.members))return toast('هذا ليس ملف استيراد للدفتر');const np=P.members.reduce((a,r)=>a+Object.keys(r.paid||{}).length,0),tot=P.members.reduce((a,r)=>a+Object.values(r.paid||{}).reduce((x,y)=>x+ +y,0),0);
       confirmSheet(`سيُضاف إلى «${P.org}» ${P.members.length} مشترك و${np} دفعة مجموعها ${fmt(tot)} ج. الدفعات المستوردة سابقًا لا تتكرر. متابعة؟`,async()=>{const r=await importPack(P);toast(`تم: ${r.m} مشترك و${r.p} دفعة جديدة`)},'نعم، استورد')})})}
 async function importPack(P){let oid=[...S.orgs.values()].find(o=>norm(o.name)===norm(P.org))?.id;if(!oid)oid=await put('orgs',{name:P.org,kind:'subs',opening:0,ts:Date.now()});
@@ -813,7 +813,7 @@ $('#vtop').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;i
 /* ---------- start ---------- */
 const h0=location.hash.slice(1);if(TABS.includes(h0))V.tab=h0;
 async function loadAll(){const all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from('docs').select('col,id,data').order('col').order('id').range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
-  C.forEach(c=>S[c]=new Map());for(const r of all)if(S[r.col])S[r.col].set(r.id,{...r.data,id:r.id})}
+  C.forEach(c=>S[c]=new Map());for(const r of all)if(S[r.col])S[r.col].set(r.id,{...r.data,id:r.id});for(const c of['pays','exps'])for(const x of S[c].values())if(x.proj)x.org=''}
 async function boot(){mode='sb';lastKey='';render();try{await loadAll();banner('')}catch(e){const m=String(e?.message||e||'');banner('تعذر تحميل الدفتر: '+m.slice(0,140))}derive();lastKey='';render()}
 function showLogin(){if(!sb)return;$('#login').hidden=false;setTimeout(()=>$('#lp').focus(),60)}
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#lp').value;if(!pw)return;$('#le').textContent='جارٍ الدخول…';
