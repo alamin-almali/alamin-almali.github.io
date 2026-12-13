@@ -168,6 +168,7 @@ pre.msg{white-space:pre-wrap;background:#fff;color:var(--ink);border-radius:14px
 .mcard{padding-bottom:12px}.mbig{margin:10px 0 2px}.mbig small{display:block;color:var(--mut);font-size:13px}.mbig b{font-size:26px;font-weight:700;color:var(--ink)}
 .mdue{border-radius:12px;padding:8px 12px;margin:8px 0;font-size:16px;font-weight:500}.mdue.late{background:#fbe9e6;color:#9b3b2e}.mdue.okk{background:#e3f3ea;color:#2f6f4f}
 .card button.mpay{width:100%;min-height:52px;font-size:17px;margin-top:4px;background:var(--inI);color:#fff;font-weight:700}.mdet{margin-top:8px}.mdet summary{cursor:pointer;color:var(--teal);font-weight:500;padding:8px 2px;list-style:none;text-align:center}.mdet summary::-webkit-details-marker{display:none}.mdet[open] summary{color:var(--mut)}
+.qask{background:#fff6e3;border-radius:14px;padding:10px;margin-top:8px;display:grid;gap:8px}.qask p{margin:0}.qask button:not(.pri){background:#ebe5d6;color:var(--ink)}.linkb{background:none!important;color:var(--teal)!important;width:100%;margin-top:6px}.list li.qh{background:none;border:0;box-shadow:none;min-height:0;padding:2px 4px;color:var(--mut);font-size:13px}
 button.danger{background:#fbe9e6!important;color:#9b3b2e!important}
 .person{background:#e6f1f6!important;color:#1d4b63!important}.person i{background:#3a679c}
 </style>
@@ -313,7 +314,7 @@ function homeView(){
   if(!os.length)return`<div class="total"><small>أهلًا بك</small><b style="font-size:28px">لنبدأ بالجهات</b><div>أضف كل جهة تتابع حسابها، واكتب رصيدها الموجود الآن.</div></div><div class="empty"><button class="pri" data-act="neworg">+ أضف أول جهة</button></div>`;
   const ym=ymOf(today());const tot=os.reduce((a,o)=>a+bal(o.id),0)+projs().reduce((a,p)=>a+projData(p.id).bal,0);const io=monthIO(ym);
   return`<button class="findp" data-act="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>ابحث عن شخص…</button><div class="total"><small>كل ما في حساب بنكك</small><b>${N(tot)}</b></div>
-  <div class="boxes"><button class="box bin" data-act="pay"><span class="l"><i>+</i>وارد ${mShort(ym)}</span><b class="n">${fmt(io.i)}</b><span class="btn">+ تسجيل دفعة</span></button><button class="box bout" data-act="exp"><span class="l"><i>−</i>منصرف ${mShort(ym)}</span><b class="n">${fmt(io.e)}</b><span class="btn">− تسجيل مصروف</span></button></div>
+  <div class="boxes"><button class="box bin" data-act="qpay"><span class="l"><i>+</i>وارد ${mShort(ym)}</span><b class="n">${fmt(io.i)}</b><span class="btn">+ تسجيل دفعة</span></button><button class="box bout" data-act="exp"><span class="l"><i>−</i>منصرف ${mShort(ym)}</span><b class="n">${fmt(io.e)}</b><span class="btn">− تسجيل مصروف</span></button></div>
   <div class="sec"><h2>الجهات</h2><button data-act="neworg">إضافة جهة</button></div>
   <div class="orgs">${os.map(orgCard).join('')}</div>
   <div class="sec"><h2>النفرات والمشاريع</h2><button data-act="newproj">+ نفرة جديدة</button></div>${projs().filter(p=>!p.done).length?`<div class="orgs">${projs().filter(p=>!p.done).map(projCard).join('')}</div>`:'<p class="muted">لا توجد نفرة جارية. عند أي حاجة طارئة اضغط «+ نفرة جديدة».</p>'}
@@ -405,6 +406,32 @@ function findSheet(){openSheet('حساب شخص',`<input id="f-q" type="search" 
     const ms=q||qd.length>2?members().filter(m=>(q&&norm(m.name).includes(q))||(qd.length>2&&digits(m.phone).includes(qd))).slice(0,40):[];
     $('#f-r').innerHTML=ms.map(m=>{const os=Object.keys(m.subs||{}).filter(k=>S.orgs.has(k));return`<li class="tap" data-act="mem" data-id="${esc(m.id)}"><div class="t"><b>${esc(m.name)}${m.type==='family'?' <span class="tag">أسرة</span>':''}</b><span>${os.map(k=>{const st=status(m,k,ym);return`<span class="dot d-${st||'ex'}"></span>${esc(orgName(k))}`}).join(' · ')||'بلا اشتراك'}</span></div><span class="muted">‹</span></li>`}).join('')||(q?'<li class="muted">لا يوجد اسم مطابق.</li>':'<li class="muted">اكتب أول حروف الاسم.</li>')};
   $('#f-q').addEventListener('input',go);go();setTimeout(()=>$('#f-q').focus(),80)})}
+function quickPay(){if(!S.orgs.size)return toast('أضف جهة أولًا');const st={mid:null,org:null};const mn=n=>n===1?'شهر':n===2?'شهران':n<=10?n+' أشهر':n+' شهرًا';
+  const due=(m,k)=>{const a=arrears(m,k),b=prevArrears(m,k);return{n:a.months.length+b.months.length,v:a.due+b.due,until:a.until}};
+  const row=(m,k)=>{const e=curAmt(m,k),d=due(m,k);return`<li class="tap" data-act="qpick" data-id="${esc(m.id)}" data-org="${esc(k)}"><div class="t"><b>${esc(m.name)}</b><span>${esc(orgName(k))} · ${m.subs[k].exempt?'معفي':fmt(e)+' شهريًا'}${d.v>0?` · <span style="color:#9b3b2e">عليه ${mn(d.n)}</span>`:''}</span></div><span class="muted">‹</span></li>`};
+  const recent=()=>{const seen=new Set(),out=[];for(const p of [...S.pays.values()].filter(p=>p.kind==='sub'&&p.mid&&!p.proj).sort((a,b)=>(b.at||'').localeCompare(a.at||'')||(b.ts||0)-(a.ts||0))){const key=p.mid+'|'+p.org;const m=S.members.get(p.mid);if(seen.has(key)||!m?.subs?.[p.org]||!S.orgs.has(p.org))continue;seen.add(key);out.push([m,p.org]);if(out.length>=5)break}return out};
+  openSheet('دفعة اشتراك',`<div id="q-a"></div>`,{
+    qpick:el=>{st.mid=el.dataset.id;st.org=el.dataset.org;draw()},qback:()=>{st.mid=null;draw()},
+    qq:el=>{$('#q-amt').value=fmt(+el.dataset.v);$('#q-amt').dataset.fresh=1;prv()},qother:()=>{closeSheet();paySheet({})},
+    qsave:async()=>{const m=S.members.get(st.mid),k=st.org,amt=num($('#q-amt').value),e=curAmt(m,k);if(!(amt>0))return toast('اكتب المبلغ');
+      if(!m.subs[k].exempt&&(e<=0||amt%e!==0)){$('#q-ask').innerHTML=`<div class="qask"><p>المبلغ ${fmt(amt)} غير المعتاد (${fmt(e)} شهريًا).</p><button class="pri" data-act="qnew">نعم، صار اشتراكه ${fmt(amt)} شهريًا</button><button data-act="qextra">لا، دفعة ${amt>e?'زائدة تُحسب مقدمًا':'جزئية'}</button></div>`;$('#q-ask').scrollIntoView({block:'nearest'});return}
+      await save(false)},
+    qnew:()=>save(true),qextra:()=>save(false)},()=>draw());
+  async function save(newAmt){let m=S.members.get(st.mid);const k=st.org,amt=num($('#q-amt').value),date=$('#q-d').value||today();const start=defStart(m,k,date);
+    if(newAmt){const sub=m.subs[k];const f=start;const h=[...(sub.hist||[])].filter(x=>x.from!==f);h.push({from:f,amt});m={...m,subs:{...m.subs,[k]:{...sub,hist:h}}};await put('members',m,m.id);m=S.members.get(m.id)}
+    const alloc=allocate(m,k,amt,defStart(m,k,date));await put('pays',{kind:'sub',mid:m.id,org:k,amt,date,alloc,note:'',ts:Date.now()});closeSheet();toast(`سُجِّل ${money(amt)} لـ${m.name}، ${allocLabel(alloc)}${newAmt?' · واشتراكه الآن '+fmt(amt):''}`)}
+  function prv(){const m=S.members.get(st.mid),k=st.org,amt=num($('#q-amt').value);$('#q-ask').innerHTML='';if(!(amt>0)){$('#q-pv').textContent='';return}const al=allocate(m,k,amt,defStart(m,k,$('#q-d').value||today()));$('#q-pv').textContent='تُسجَّل عن: '+allocLabel(al)}
+  function draw(){const box=$('#q-a');if(!st.mid){const r=recent();box.innerHTML=`<input id="q-s" type="search" placeholder="اكتب اسم المشترك" autocomplete="off"><ul id="q-r" class="list" style="margin-top:8px"></ul><button class="linkb" data-act="qother">تبرع أو دفعة لجهة أخرى ›</button>`;
+      const go=()=>{const q=norm($('#q-s').value);let rows=[];if(q){for(const m of members())if(norm(m.name).includes(q))for(const k of Object.keys(m.subs||{}))if(S.orgs.has(k)&&!isOpen(k))rows.push(row(m,k));$('#q-r').innerHTML=rows.slice(0,40).join('')||'<li class="muted">لا يوجد اسم مطابق.</li>'}else $('#q-r').innerHTML=r.length?`<li class="qh">آخر من سُجِّل لهم</li>`+r.map(([m,k])=>row(m,k)).join(''):''};
+      $('#q-s').addEventListener('input',go);go();setTimeout(()=>$('#q-s').focus(),80);return}
+    const m=S.members.get(st.mid),k=st.org,e=curAmt(m,k),d=due(m,k);
+    box.innerHTML=`<div class="sel"><div class="t"><b>${esc(m.name)}</b><small>${esc(orgName(k))} · دافع حتى ${d.until?ymName(d.until):'—'}${d.v>0?` · عليه ${mn(d.n)}`:''}</small></div><button data-act="qback">تغيير</button></div>
+    <input id="q-amt" class="amtin" data-fresh="1" inputmode="none" autocomplete="off" placeholder="0" value="${e>0?fmt(e):''}" aria-label="المبلغ">
+    <div class="chips" style="justify-content:center;margin-top:4px">${e>0?`<button class="chip" data-act="qq" data-v="${e}">شهر</button><button class="chip" data-act="qq" data-v="${e*2}">شهرين</button>`:''}${d.v>0?`<button class="chip" data-act="qq" data-v="${d.v}">المتأخر كله (${fmt(d.v)})</button>`:''}</div>
+    <p id="q-pv" class="hint" style="text-align:center"></p><div class="kp">${KP}</div>
+    <div class="two" style="margin-top:6px"><div><label for="q-d">التاريخ</label><input id="q-d" type="date" value="${today()}"></div></div>
+    <div id="q-ask"></div><div class="save"><button class="pri green" data-act="qsave">حفظ الدفعة</button></div>`;
+    $('#q-amt').addEventListener('input',prv);$('#q-d').addEventListener('change',prv);prv()}}
 function paySheetEdit(id){const x=S.pays.get(id);if(!x)return;const m=x.mid&&S.members.get(x.mid);const sub=x.kind==='sub'&&m;const st0=Object.keys(x.alloc||{}).sort()[0]||ymOf(x.date);
   const who=[x.by?'أدخلها '+esc(x.by):'',x.eby?'عدّلها '+esc(x.eby):''].filter(Boolean).join(' · ');
   openSheet('تفاصيل الدفعة',`<div class="sel"><div class="t"><b>${esc(payer(x))}</b><small>${esc(x.proj?S.projs.get(x.proj)?.name||'':orgName(x.org))}${sub?' · اشتراك '+esc(allocLabel(x.alloc)):' · تبرع'}</small></div></div>${who?`<p class="muted" style="margin:6px 2px 0">${who}</p>`:''}
@@ -742,7 +769,7 @@ async function importProject(P,oid){oid=oid||'';let pj=[...S.projs.values()].fin
     if(r.kind==='in'){if(!S.pays.has(id))PS.push([id,{...base,kind:'don',name:r.desc,tr:r.cat==='تحويلات'?1:0,note:''}])}else if(!S.exps.has(id))XS.push([id,{...base,desc:r.desc}])});
   quiet=true;try{toast('جارٍ الحفظ…');if(!await putMany('pays',PS))return{n:0};if(!await putMany('exps',XS))return{n:PS.length}}finally{quiet=false;derive();lastKey='';render()}return{n:PS.length+XS.length,pid}}
 
-function addSheet(org){openSheet('ماذا تسجّل؟',`<div class="choose"><button class="ch bin" data-act="pay"${org?` data-org="${esc(org)}"`:''}><i>+</i><b>دفعة</b><small>اشتراك أو تبرع وصل</small></button><button class="ch bout" data-act="exp"${org?` data-org="${esc(org)}"`:''}><i>−</i><b>مصروف</b><small>مبلغ خرج من جهة</small></button><button class="ch wide person" data-act="find"><i>⌕</i><b>حساب شخص</b><small>ابحث بالاسم وشاهد اشتراكاته وما دفع</small></button><button class="ch wide nafra" data-act="newproj"${org?` data-org="${esc(org)}"`:''}><i>✦</i><b>نفرة أو مشروع جديد</b><small>حملة لحاجة طارئة: مستشفى، مدرسة، مسجد…</small></button></div>`)}
+function addSheet(org){openSheet('ماذا تسجّل؟',`<div class="choose"><button class="ch bin" data-act="${org?'pay':'qpay'}"${org?` data-org="${esc(org)}"`:''}><i>+</i><b>دفعة</b><small>اشتراك أو تبرع وصل</small></button><button class="ch bout" data-act="exp"${org?` data-org="${esc(org)}"`:''}><i>−</i><b>مصروف</b><small>مبلغ خرج من جهة</small></button><button class="ch wide person" data-act="find"><i>⌕</i><b>حساب شخص</b><small>ابحث بالاسم وشاهد اشتراكاته وما دفع</small></button><button class="ch wide nafra" data-act="newproj"${org?` data-org="${esc(org)}"`:''}><i>✦</i><b>نفرة أو مشروع جديد</b><small>حملة لحاجة طارئة: مستشفى، مدرسة، مسجد…</small></button></div>`)}
 
 function orgSheet(id){
   const o=id?S.orgs.get(id):{name:'',kind:'subs',opening:0};const SUG=['طوارئ آل بلال','سواعد شرف البحر','المسجد العتيق','أمانة مسجد التقوى'].filter(n=>![...S.orgs.values()].some(x=>x.name===n));
@@ -933,10 +960,10 @@ const ACT={
   otab:el=>{V.otab=el.dataset.k;render()},otype:el=>{V.otype=el.dataset.k;render()},stype:el=>{V.stType=el.dataset.k;render()},
   gost:el=>{V.stOrg=el.dataset.org;V.stYm=V.oym||ymOf(today());V.detail=null;go('statement')},
   add:()=>V.detail?.type==='proj'?addSheet(S.projs.get(V.detail.id)?.org):addSheet(V.detail?.type==='org'?V.detail.id:(V.tab==='exps'&&V.xOrg&&V.xOrg!=='all'?V.xOrg:undefined)),
-  kp:el=>{const i=document.querySelector('#sh-b .amtin');if(!i)return;let r=digits(i.value).replace(/\D/g,'');const k=el.dataset.k;r=k==='del'?r.slice(0,-1):(r+k).replace(/^0+/,'').slice(0,12);i.value=r?fmt(+r):'';i.dispatchEvent(new Event('input'))},
+  kp:el=>{const i=document.querySelector('#sh-b .amtin');if(!i)return;let r=digits(i.value).replace(/\D/g,'');const k=el.dataset.k;if(i.dataset.fresh){delete i.dataset.fresh;r=''}r=k==='del'?r.slice(0,-1):(r+k).replace(/^0+/,'').slice(0,12);i.value=r?fmt(+r):'';i.dispatchEvent(new Event('input'))},
   allmv:()=>{V.allmv=!V.allmv;render()},
   log:()=>{V.detail={type:'log'};V.lg=V.lg||{org:'',ym:'',q:''};window.scrollTo(0,0);render()},
-  find:()=>findSheet(),editpay:el=>guardOpen('pays',el.dataset.id,()=>paySheetEdit(el.dataset.id)),
+  find:()=>findSheet(),qpay:()=>quickPay(),editpay:el=>guardOpen('pays',el.dataset.id,()=>paySheetEdit(el.dataset.id)),
   oym:el=>{V.oym=ymAdd(V.oym||ymOf(today()),+el.dataset.d);render()},
   xym:el=>{V.xYm=ymAdd(V.xYm||ymOf(today()),+el.dataset.d);render()},
   xorg:el=>{V.xOrg=el.dataset.id;render()},
