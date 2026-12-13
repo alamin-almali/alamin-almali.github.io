@@ -158,6 +158,13 @@ pre.msg{white-space:pre-wrap;background:#fff;color:var(--ink);border-radius:14px
 .cbar{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;font-size:14px}.cbar small{color:var(--mut)}.cb{grid-column:1/-1;height:8px;background:#efeae0;border-radius:6px;overflow:hidden}.cb i{display:block;height:100%}.cb i.in{background:var(--inI)}.cb i.out{background:var(--outI)}
 .choose.c3{grid-template-columns:1fr 1fr}.ch.wide{grid-column:1/-1;min-height:0;grid-template-columns:auto 1fr;justify-items:start;text-align:start;padding:14px;align-items:center;column-gap:12px}.ch.wide i{grid-row:1/3}
 .nafra{background:#fff3d9!important;color:#5a420f!important}.nafra i{background:#c99a3b}
+.findp{display:flex;align-items:center;gap:10px;width:100%;margin:2px 0 12px;padding:0 16px;min-height:50px;border:0;border-radius:16px;background:#ffffff26;color:#fff;font:inherit;font-size:16px;text-align:right;cursor:pointer}.findp svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none;opacity:.9}
+.msum{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.msum>div{background:#f3efe4;border-radius:12px;padding:7px 10px}.msum small{display:block;color:var(--mut);font-size:12px}.msum b{font-size:15px;font-weight:500}.msum .late{background:#fbe9e6}.msum .late b{color:#9b3b2e}.msum .okk b{color:#2f6f4f}
+.dayh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 6px;color:#fff}.dayh b{font-weight:500;font-size:15px}.dayh span{font-size:13px}.dayh .in{color:#bfeccf}.dayh .out{color:#ffd2c9}
+
+.card button,.card a.btn:not(.wa){background:#ebe5d6;color:var(--ink)}
+button.danger{background:#fbe9e6!important;color:#9b3b2e!important}
+.person{background:#e6f1f6!important;color:#1d4b63!important}.person i{background:#3a679c}
 </style>
 </head>
 <body>
@@ -189,8 +196,8 @@ const ymName=ym=>MN[+ym.slice(5)-1]+' '+ym.slice(0,4);
 const mShort=ym=>MN[+ym.slice(5)-1];
 const dName=d=>{const[y,m,dd]=d.split('-');return +dd+' '+MN[+m-1]+' '+y};
 const digits=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
-const num=s=>{const v=parseFloat(digits(s).replace(/[,٬\s]/g,'').replace('٫','.'));return isFinite(v)?v:0};
-const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+const num=s=>{let t=digits(s).replace(/[\s٬\u202f]/g,'');let d='';const m=t.match(/[.,٫](\d{1,2})$/);if(m){d=m[1];t=t.slice(0,-m[0].length)}t=t.replace(/[.,٫]/g,'');const v=parseFloat(t+(d?'.'+d:''));return isFinite(v)?v:0};
+const fmt=n=>{const r=Math.round((+n||0)*100)/100;let[i,d]=String(Math.abs(r)).split('.');i=i.replace(/\B(?=(\d{3})+(?!\d))/g,'.');return(r<0?'-':'')+i+(d?','+d:'')};
 const money=n=>fmt(n)+' ج.س';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const norm=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
@@ -242,9 +249,9 @@ function allocate(m,org,amt,start){const out={};let rem=+amt,ym=start,last=null;
 function allocLabel(al){const k=Object.keys(al||{}).sort();if(!k.length)return'';if(k.length===1)return ymName(k[0]);return'من '+ymName(k[0])+' إلى '+ymName(k[k.length-1])}
 function moves(f={}){const a=[];for(const p of S.pays.values())if((!f.org||p.org===f.org)&&(!f.mid||p.mid===f.mid)&&(!f.from||p.date>=f.from)&&(!f.to||p.date<=f.to))a.push({...p,c:'pays',sign:1});if(!f.mid)for(const x of S.exps.values())if((!f.org||x.org===f.org)&&(!f.from||x.date>=f.from)&&(!f.to||x.date<=f.to))a.push({...x,c:'exps',sign:-1});return a.sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:(y.ts||0)-(x.ts||0))}
 const payer=p=>p.mid?(S.members.get(p.mid)?.name||'عضو محذوف'):(p.name||'فاعل خير');
-function moveTitle(x){if(x.c==='exps')return esc(x.desc||'مصروف')+(x.ben?' · '+esc(x.ben):'');return esc(payer(x))}
-function moveSub(x,showOrg){const bits=[dName(x.date)];if(showOrg)bits.push(esc(orgName(x.org)));if(x.c==='pays'){if(x.kind==='sub')bits.push('اشتراك '+esc(allocLabel(x.alloc)));else if(V.detail?.type!=='proj')bits.push('تبرع')}if(x.proj&&S.projs.get(x.proj)&&V.detail?.type!=='proj')bits.push('مشروع: '+esc(S.projs.get(x.proj).name));if(x.note&&x.note!=='من الدفتر الورقي')bits.push(esc(x.note));return bits.join(' · ')}
-function moveList(list,showOrg,limit=80){if(!list.length)return'<p class="muted">لا توجد عمليات بعد.</p>';return'<ul class="list">'+list.slice(0,limit).map(x=>`<li${x.c==='exps'?` class="tap" data-act="editexp" data-id="${esc(x.id)}"`:''}><span class="ico ${x.sign>0?'in':'out'}">${x.sign>0?'+':'−'}</span><div class="t"><b>${moveTitle(x)}</b><span>${moveSub(x,showOrg)}</span></div><span class="amt n ${x.sign>0?'in':'out'}">${fmt(x.amt)}</span>${x.c==='pays'?`<button class="x" data-act="delmove" data-c="${x.c}" data-id="${esc(x.id)}" aria-label="حذف">✕</button>`:''}</li>`).join('')+'</ul>'+(list.length>limit?`<p class="muted">تظهر آخر ${limit} عملية.</p>`:'')}
+function moveTitle(x){if(x.c==='exps')return esc(x.desc||'مصروف')+(x.ben?' · '+esc(x.ben):'');if(V.detail?.type==='mem'&&x.kind==='sub')return'اشتراك '+esc(allocLabel(x.alloc));return esc(payer(x))}
+function moveSub(x,showOrg){const bits=V.noDate?[]:[dName(x.date)];if(showOrg)bits.push(esc(orgName(x.org)));if(x.c==='pays'){if(x.kind==='sub'){if(V.detail?.type!=='mem')bits.push('اشتراك '+esc(allocLabel(x.alloc)))}else if(V.detail?.type!=='proj')bits.push('تبرع')}if(x.proj&&S.projs.get(x.proj)&&V.detail?.type!=='proj')bits.push('مشروع: '+esc(S.projs.get(x.proj).name));if(x.note&&x.note!=='من الدفتر الورقي')bits.push(esc(x.note));return bits.join(' · ')}
+function moveList(list,showOrg,limit=80){if(!list.length)return'<p class="muted">لا توجد عمليات بعد.</p>';return'<ul class="list">'+list.slice(0,limit).map(x=>`<li class="tap" data-act="${x.c==='exps'?'editexp':'editpay'}" data-id="${esc(x.id)}"><span class="ico ${x.sign>0?'in':'out'}">${x.sign>0?'+':'−'}</span><div class="t"><b>${moveTitle(x)}</b><span>${moveSub(x,showOrg)}</span></div><span class="amt n ${x.sign>0?'in':'out'}">${fmt(x.amt)}</span></li>`).join('')+'</ul>'+(list.length>limit?`<p class="muted">تظهر آخر ${limit} عملية.</p>`:'')}
 
 /* ---------- view state ---------- */
 const TABS=['home','orgs','exps','reports','members','statement'];
@@ -276,6 +283,7 @@ function body(){
   if(V.detail?.type==='org')return orgView(V.detail.id);
   if(V.detail?.type==='mem')return memView(V.detail.id);
   if(V.detail?.type==='proj')return projView(V.detail.id);
+  if(V.detail?.type==='log')return logView();
   if(!S.orgs.size&&V.tab!=='home')return'<div class="empty"><p>ابدأ بإضافة الجهات من صفحة الأرصدة.</p><a class="btn pri" href="#home">الأرصدة</a></div>';
   return{home:homeView,orgs:orgsView,exps:expsView,members:membersView,statement:stView,reports:rpView}[V.tab]()}
 
@@ -292,12 +300,12 @@ function homeView(){
   const os=orgs();
   if(!os.length)return`<div class="total"><small>أهلًا بك</small><b style="font-size:28px">لنبدأ بالجهات</b><div>أضف كل جهة تتابع حسابها، واكتب رصيدها الموجود الآن.</div></div><div class="empty"><button class="pri" data-act="neworg">+ أضف أول جهة</button></div>`;
   const ym=ymOf(today());const tot=os.reduce((a,o)=>a+bal(o.id),0)+projs().reduce((a,p)=>a+projData(p.id).bal,0);const io=monthIO(ym);
-  return`<div class="total"><small>كل ما في حساب بنكك</small><b>${N(tot)}</b></div>
+  return`<button class="findp" data-act="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>ابحث عن شخص…</button><div class="total"><small>كل ما في حساب بنكك</small><b>${N(tot)}</b></div>
   <div class="boxes"><button class="box bin" data-act="pay"><span class="l"><i>+</i>وارد ${mShort(ym)}</span><b class="n">${fmt(io.i)}</b><span class="btn">+ تسجيل دفعة</span></button><button class="box bout" data-act="exp"><span class="l"><i>−</i>منصرف ${mShort(ym)}</span><b class="n">${fmt(io.e)}</b><span class="btn">− تسجيل مصروف</span></button></div>
   <div class="sec"><h2>الجهات</h2><button data-act="neworg">إضافة جهة</button></div>
   <div class="orgs">${os.map(orgCard).join('')}</div>
   <div class="sec"><h2>النفرات والمشاريع</h2><button data-act="newproj">+ نفرة جديدة</button></div>${projs().filter(p=>!p.done).length?`<div class="orgs">${projs().filter(p=>!p.done).map(projCard).join('')}</div>`:'<p class="muted">لا توجد نفرة جارية. عند أي حاجة طارئة اضغط «+ نفرة جديدة».</p>'}
-  <div class="sec"><h2>آخر العمليات</h2><button data-act="allmv">الكل</button></div>${moveList(moves(),true,V.allmv?200:8)}`}
+  <div class="sec"><h2>آخر العمليات</h2><button data-act="log">سجل العمليات ›</button></div>${moveList(moves(),true,3).replace(/<p class="muted">تظهر آخر.*<\/p>$/,'')}`}
 function orgsView(){const q=norm(V.memQ);if(q)return membersView();
   return`<div class="orgs">${orgs().map(orgCard).join('')}</div><div class="row" style="margin-top:12px"><button data-act="neworg">+ جهة جديدة</button><a class="btn" href="#members">كل الأعضاء والأسر</a></div>`}
 function orgView(id){
@@ -349,8 +357,9 @@ function memView(id){
   const y=V.year,ym=ymOf(today());
   const subOrgs=Object.keys(m.subs||{}).filter(k=>S.orgs.has(k));
   const cards=subOrgs.map(k=>{const s=m.subs[k];const cells=Array.from({length:12},(_,i)=>{const mm=y+'-'+pad(i+1);const st=status(m,k,mm);const p=paidIn(m.id,k,mm);return`<div class="mo ${st==='ok'?'ok':st==='pt'?'pt':st==='no'&&mm<=ym?'no':st===null?'na':''}">${mShort(mm)}<b>${p?fmt(p):st==='ex'?'معفي':'—'}</b></div>`}).join('');
-    const st0=status(m,k,ym);const rem=st0==='no'||st0==='pt';
-    return`<div class="card"><div class="row"><b>${esc(orgName(k))}</b><span class="muted" style="flex:none">${s.exempt?'معفي':fmt(curAmt(m,k))+' ج شهريًا'}${s.stop?' · متوقف':''}</span></div><div class="months">${cells}</div><div class="row"><button data-act="pay" data-mid="${esc(id)}" data-org="${esc(k)}">+ دفعة</button><button data-act="sub" data-mid="${esc(id)}" data-org="${esc(k)}">تغيير الاشتراك</button>${rem?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(remind(m,k,ym),m.phone))}">تذكير لطيف</a>`:''}</div></div>`}).join('');
+    const st0=status(m,k,ym);const rem=st0==='no'||st0==='pt';const ar=arrears(m,k);let ty=0,all=0;for(const p of S.pays.values())if(p.mid===id&&p.org===k){all+=+p.amt;if(p.date.slice(0,4)===ym.slice(0,4))ty+=+p.amt}
+    const sum=`<div class="msum"><div><small>دافع حتى</small><b>${s.exempt?'معفي':ar.until?ymName(ar.until):'لم يدفع بعد'}</b></div><div class="${ar.due>0?'late':'okk'}"><small>المتأخر ${ym.slice(0,4)}</small><b>${ar.due>0?`<span class="n">${fmt(ar.due)}</span> · ${ar.months.length} ${ar.months.length===1?'شهر':ar.months.length===2?'شهران':ar.months.length<=10?'أشهر':'شهرًا'}`:'لا شيء'}</b></div><div><small>دفع في ${ym.slice(0,4)}</small><b class="n">${fmt(ty)}</b></div><div><small>مجموع ما دفع</small><b class="n">${fmt(all)}</b></div></div>`;
+    return`<div class="card"><div class="row"><b>${esc(orgName(k))}</b><span class="muted" style="flex:none">${s.exempt?'معفي':fmt(curAmt(m,k))+' ج شهريًا'}${s.stop?' · متوقف':''}</span></div>${sum}<div class="months">${cells}</div><div class="row"><button data-act="pay" data-mid="${esc(id)}" data-org="${esc(k)}">+ دفعة</button><button data-act="sub" data-mid="${esc(id)}" data-org="${esc(k)}">تغيير الاشتراك</button>${rem?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(remind(m,k,ym),m.phone))}">تذكير لطيف</a>`:''}</div></div>`}).join('');
   const other=orgs().filter(o=>o.kind!=='open'&&!subOrgs.includes(o.id));
   return`<button class="back" data-act="back">→ رجوع</button>
   <div class="row"><h2 style="margin:4px 0">${esc(m.name)}</h2><button style="flex:none" data-act="editmem" data-id="${esc(id)}">تعديل</button></div>
@@ -359,6 +368,31 @@ function memView(id){
   ${cards||'<p class="muted">ليس مشتركًا في أي جهة بعد.</p>'}
   ${other.length?`<div class="chips" style="margin-top:8px">${other.map(o=>`<button class="chip" data-act="sub" data-mid="${esc(id)}" data-org="${esc(o.id)}">+ اشتراك في ${esc(o.name)}</button>`).join('')}</div>`:''}
   <h2>دفعاته</h2>${moveList(moves({mid:id}),true)}`}
+function logRows(){const f=V.lg||{};const q=norm(f.q||'');let a=moves(f.ym?{org:f.org,from:f.ym+'-01',to:f.ym+'-31'}:{org:f.org});
+  if(q)a=a.filter(x=>norm((x.c==='pays'?payer(x):(x.desc||'')+' '+(x.ben||''))+' '+(x.note||'')+' '+(x.by||'')).includes(q));
+  if(!a.length)return'<p class="muted">لا توجد عمليات بهذا الاختيار.</p>';V.noDate=1;try{const g=new Map();for(const x of a.slice(0,400)){if(!g.has(x.date))g.set(x.date,[]);g.get(x.date).push(x)}
+  return[...g].map(([d,xs])=>{const i=xs.filter(x=>x.sign>0).reduce((s,x)=>s+ +x.amt,0),o=xs.filter(x=>x.sign<0).reduce((s,x)=>s+ +x.amt,0);return`<div class="dayh"><b>${dName(d)}</b><span>${i?`<span class="in">+<span class="n">${fmt(i)}</span></span>`:''}${o?` <span class="out">−<span class="n">${fmt(o)}</span></span>`:''}</span></div>${moveList(xs,!f.org,999)}`}).join('')+(a.length>400?'<p class="muted">تظهر أحدث 400 عملية. اختر شهرًا أو جهة لتضييق القائمة.</p>':'')}finally{V.noDate=0}}
+function logView(){const f=V.lg||(V.lg={org:'',ym:'',q:''});const ms=[...new Set([...S.pays.values(),...S.exps.values()].map(x=>ymOf(x.date)))].sort().reverse();
+  return`<button class="back" data-act="back">→ الرئيسية</button><h2 style="margin:4px 0 8px">سجل العمليات</h2>
+  <div class="two"><select id="lg-o"><option value="">كل الجهات</option>${orgs().map(o=>`<option value="${esc(o.id)}"${f.org===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select><select id="lg-m"><option value="">كل الأشهر</option>${ms.map(m=>`<option value="${m}"${f.ym===m?' selected':''}>${ymName(m)}</option>`).join('')}</select></div>
+  <input id="lg-q" type="search" placeholder="ابحث باسم أو سبب أو ملاحظة" value="${esc(f.q)}" autocomplete="off" style="margin-top:8px">
+  <p class="muted" style="margin:8px 2px">اضغط أي عملية لتعديلها أو حذفها.</p><div id="lg-l">${logRows()}</div>`}
+function findSheet(){openSheet('حساب شخص',`<input id="f-q" type="search" placeholder="اكتب الاسم أو رقم الجوال" autocomplete="off"><ul id="f-r" class="list" style="margin-top:8px"></ul>`,{},()=>{const go=()=>{const q=norm($('#f-q').value),qd=digits($('#f-q').value).replace(/\D/g,'');const ym=ymOf(today());
+    const ms=q||qd.length>2?members().filter(m=>(q&&norm(m.name).includes(q))||(qd.length>2&&digits(m.phone).includes(qd))).slice(0,40):[];
+    $('#f-r').innerHTML=ms.map(m=>{const os=Object.keys(m.subs||{}).filter(k=>S.orgs.has(k));return`<li class="tap" data-act="mem" data-id="${esc(m.id)}"><div class="t"><b>${esc(m.name)}${m.type==='family'?' <span class="tag">أسرة</span>':''}</b><span>${os.map(k=>{const st=status(m,k,ym);return`<span class="dot d-${st||'ex'}"></span>${esc(orgName(k))}`}).join(' · ')||'بلا اشتراك'}</span></div><span class="muted">‹</span></li>`}).join('')||(q?'<li class="muted">لا يوجد اسم مطابق.</li>':'<li class="muted">اكتب أول حروف الاسم.</li>')};
+  $('#f-q').addEventListener('input',go);go();setTimeout(()=>$('#f-q').focus(),80)})}
+function paySheetEdit(id){const x=S.pays.get(id);if(!x)return;const m=x.mid&&S.members.get(x.mid);const sub=x.kind==='sub'&&m;const st0=Object.keys(x.alloc||{}).sort()[0]||ymOf(x.date);
+  const who=[x.by?'أدخلها '+esc(x.by):'',x.eby?'عدّلها '+esc(x.eby):''].filter(Boolean).join(' · ');
+  openSheet('تفاصيل الدفعة',`<div class="sel"><div class="t"><b>${esc(payer(x))}</b><small>${esc(x.proj?S.projs.get(x.proj)?.name||'':orgName(x.org))}${sub?' · اشتراك '+esc(allocLabel(x.alloc)):' · تبرع'}</small></div></div>${who?`<p class="muted" style="margin:6px 2px 0">${who}</p>`:''}
+  <label for="pe-a">المبلغ</label><input id="pe-a" class="amtin" inputmode="decimal" autocomplete="off" value="${fmt(x.amt)}" style="font-size:30px">
+  <div class="two"><div><label for="pe-d">تاريخ التحويل</label><input id="pe-d" type="date" value="${esc(x.date)}"></div>${sub?`<div><label for="pe-s">يبدأ من شهر</label><input id="pe-s" type="month" value="${st0}"></div>`:`<div><label for="pe-n">اسم المساهم</label><input id="pe-n" value="${esc(x.name||'')}" autocomplete="off"></div>`}</div>
+  <label for="pe-o">ملاحظة</label><input id="pe-o" value="${esc(x.note&&x.note!=='من الدفتر الورقي'?x.note:'')}" autocomplete="off">
+  <div class="save"><button class="pri green" data-act="pesave">حفظ التعديل</button><button class="danger" data-act="pedel">حذف الدفعة</button></div>`,{
+   pesave:async()=>{const amt=num($('#pe-a').value),date=$('#pe-d').value||x.date,note=$('#pe-o').value.trim()||(x.note==='من الدفتر الورقي'?x.note:'');if(!(amt>0))return toast('اكتب المبلغ');
+     const o={...x,amt,date,note};delete o.id;
+     if(sub){const start=$('#pe-s').value||ymOf(date);S.pays.delete(id);derive();try{o.alloc=allocate(m,x.org,amt,start)}finally{S.pays.set(id,x);derive()}}else o.name=$('#pe-n').value.trim();
+     await put('pays',o,id);closeSheet();toast('حُفظ التعديل'+(sub?' · '+allocLabel(o.alloc):''))},
+   pedel:()=>{const old={...x};delete old.id;confirmSheet(`حذف دفعة ${fmt(x.amt)} ج (${payer(x)})؟`,async()=>{await del('pays',id);toast('حُذفت الدفعة','تراجع',()=>put('pays',old,id))})}})}
 const DEF_TPL=`السلام عليكم ورحمة الله وبركاته يا {الاسم}
 نسأل الله أن تكون بخير وعافية.
 {اشتراكك} في {الجهة}: {الاشتراك} جنيه شهريًا.
@@ -675,7 +709,7 @@ async function importProject(P,oid){oid=oid||'';let pj=[...S.projs.values()].fin
     if(r.kind==='in'){if(!S.pays.has(id))PS.push([id,{...base,kind:'don',name:r.desc,tr:r.cat==='تحويلات'?1:0,note:''}])}else if(!S.exps.has(id))XS.push([id,{...base,desc:r.desc}])});
   quiet=true;try{toast('جارٍ الحفظ…');if(!await putMany('pays',PS))return{n:0};if(!await putMany('exps',XS))return{n:PS.length}}finally{quiet=false;derive();lastKey='';render()}return{n:PS.length+XS.length,pid}}
 
-function addSheet(org){openSheet('ماذا تسجّل؟',`<div class="choose"><button class="ch bin" data-act="pay"${org?` data-org="${esc(org)}"`:''}><i>+</i><b>دفعة</b><small>اشتراك أو تبرع وصل</small></button><button class="ch bout" data-act="exp"${org?` data-org="${esc(org)}"`:''}><i>−</i><b>مصروف</b><small>مبلغ خرج من جهة</small></button><button class="ch wide nafra" data-act="newproj"${org?` data-org="${esc(org)}"`:''}><i>✦</i><b>نفرة أو مشروع جديد</b><small>حملة لحاجة طارئة: مستشفى، مدرسة، مسجد…</small></button></div>`)}
+function addSheet(org){openSheet('ماذا تسجّل؟',`<div class="choose"><button class="ch bin" data-act="pay"${org?` data-org="${esc(org)}"`:''}><i>+</i><b>دفعة</b><small>اشتراك أو تبرع وصل</small></button><button class="ch bout" data-act="exp"${org?` data-org="${esc(org)}"`:''}><i>−</i><b>مصروف</b><small>مبلغ خرج من جهة</small></button><button class="ch wide person" data-act="find"><i>⌕</i><b>حساب شخص</b><small>ابحث بالاسم وشاهد اشتراكاته وما دفع</small></button><button class="ch wide nafra" data-act="newproj"${org?` data-org="${esc(org)}"`:''}><i>✦</i><b>نفرة أو مشروع جديد</b><small>حملة لحاجة طارئة: مستشفى، مدرسة، مسجد…</small></button></div>`)}
 
 function orgSheet(id){
   const o=id?S.orgs.get(id):{name:'',kind:'subs',opening:0};const SUG=['طوارئ آل بلال','سواعد شرف البحر','المسجد العتيق','أمانة مسجد التقوى'].filter(n=>![...S.orgs.values()].some(x=>x.name===n));
@@ -761,7 +795,7 @@ async function doBackup(el){if(!await exportXLSX(el||{textContent:'',disabled:fa
 function bakJSON(){const o={dafter_backup:1,at:new Date().toISOString()};C.forEach(k=>o[k]=Object.fromEntries(S[k]));const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='الأمين-المالي-نسخة-كاملة-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('نزلت النسخة الكاملة')}
 function bakCheck(){if(mode!=='sb'||!$('#sheet').hidden)return;const c=conf();const last=c.lastBak?new Date(c.lastBak):null;if(last&&Date.now()-last<7*864e5)return;const snz=+localStorage.getItem('dafter-bak-snooze')||0;if(Date.now()-snz<864e5)return;
   openSheet('النسخة الاحتياطية الأسبوعية',`<p>${last?'مضى أسبوع على آخر نسخة.':'لم تُنزَّل أي نسخة بعد.'} نزّل نسخة Excel واحفظها في جوالك أو أرسلها لنفسك في واتساب، فتبقى البيانات معك مهما حدث.</p><div class="save"><button class="pri" data-act="bakx2">تنزيل النسخة الآن</button><button data-act="baklater">لاحقًا</button></div>`,{bakx2:async el=>{await doBackup(el);closeSheet()},baklater:()=>{localStorage.setItem('dafter-bak-snooze',Date.now());closeSheet()}})}
-function startChecks(){const pl=conf().people||[];if(pl.length&&!pl.includes(WHO))whoSheet();else bakCheck()}
+function startChecks(){const pl=conf().people||[];if(pl.length&&!pl.includes(WHO))whoSheet()}
 function settingsSheet(){const c=conf();
   openSheet('الإعدادات',`<label class="btn pri" for="c-f" style="display:flex;width:100%;margin:0 0 6px;color:var(--bg);background:var(--teal);font-weight:700;cursor:pointer">استيراد ملف (كشف قديم، نفرة، أو نسخة كاملة)</label><input id="c-f" type="file" accept=".json,application/json" style="display:none">
   <p class="muted">تظهر البيانات التالية في رسائل التذكير والكشوفات.</p>
@@ -772,7 +806,7 @@ function settingsSheet(){const c=conf();
   <h3>من يستخدم الأمين المالي</h3><p class="muted">الرمز واحد للجميع. أضف اسم كل من يساعدك، فيختار اسمه عند الدخول، ويظهر اسم من أدخل كل عملية في ملف Excel.</p>
   <ul class="list" id="c-pl"></ul><div class="row" style="margin-top:8px"><input id="c-pn" placeholder="اسم شخص جديد" autocomplete="off" style="flex:2"><button data-act="padd">إضافة</button></div>
   <p class="muted">على هذا الجهاز: <b>${esc(WHO||'لم يُحدَّد')}</b> <button data-act="whoask" style="min-height:32px;padding:2px 10px;font-size:13px">تغيير</button></p>
-  <h3>النسخة الاحتياطية</h3><p class="muted">آخر نسخة: ${c.lastBak?dName(c.lastBak.slice(0,10))+(c.lastBakBy?' · '+esc(c.lastBakBy):''):'لم تُنزَّل بعد'}. يذكّرك التطبيق كل أسبوع.</p>
+  <h3>النسخة الاحتياطية</h3><p class="muted">آخر نسخة: ${c.lastBak?dName(c.lastBak.slice(0,10))+(c.lastBakBy?' · '+esc(c.lastBakBy):''):'لم تُنزَّل بعد'}. يُستحسن تنزيل نسخة كل أسبوع.</p>
   <div class="save" style="margin-top:6px"><button data-act="bakx">تنزيل نسخة Excel الآن</button><button data-act="bakj">تنزيل نسخة كاملة للاسترجاع (ملف بيانات)</button></div>
   ${mode==='sb'?`<h3>تغيير الرمز السري</h3><label for="c-p1">الرمز الجديد (6 أرقام أو أكثر)</label><input id="c-p1" type="password" inputmode="numeric" autocomplete="new-password"><label for="c-p2">أعد كتابته</label><input id="c-p2" type="password" inputmode="numeric" autocomplete="new-password"><div class="save" style="margin-top:8px"><button data-act="pinsave">تغيير الرمز</button></div><p class="muted">الرمز الجديد يسري على كل الأجهزة. أخبر من يساعدك به.</p>`:''}
   <p class="muted">${mode==='sb'?'البيانات محفوظة على الإنترنت وتظهر من أي جهاز بعد الدخول بالرمز.':'نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط.'}</p>${mode==='sb'?'<button data-act="logout" style="width:100%">تسجيل الخروج من هذا الجهاز</button>':''}`,{
@@ -850,7 +884,7 @@ const ACT={
   pay:el=>paySheet({mid:el.dataset.mid,proj:el.dataset.proj,org:el.dataset.org||(V.detail?.type==='org'?V.detail.id:V.detail?.type==='proj'?S.projs.get(V.detail.id)?.org:undefined)}),
   exp:el=>expSheet({proj:el.dataset.proj,org:el.dataset.org||(V.detail?.type==='org'?V.detail.id:V.detail?.type==='proj'?S.projs.get(V.detail.id)?.org:undefined)}),
   org:el=>{if(!V.detail)V.from=V.tab;V.detail={type:'org',id:el.dataset.id};V.otab=null;V.otype='all';V.oym=null;if(location.hash.slice(1)==='statement'){history.replaceState(null,'','#'+(V.from==='statement'?'orgs':V.from||'orgs'));V.tab=V.from==='statement'?'orgs':V.from||'orgs'}window.scrollTo(0,0);render()},
-  mem:el=>{V.prev=V.detail?.type==='org'?V.detail:null;V.detail={type:'mem',id:el.dataset.id};V.year=today().slice(0,4);window.scrollTo(0,0);render()},
+  mem:el=>{if(!$('#sheet').hidden)closeSheet();V.prev=['org','log'].includes(V.detail?.type)?V.detail:null;V.detail={type:'mem',id:el.dataset.id};V.year=today().slice(0,4);window.scrollTo(0,0);render()},
   back:()=>{V.detail=V.detail?.type==='mem'&&V.prev?V.prev:null;V.prev=null;window.scrollTo(0,0);render()},
   neworg:()=>orgSheet(),editorg:el=>orgSheet(el.dataset.id),
   newproj:el=>projSheet(el.dataset.org||(V.detail?.type==='org'?V.detail.id:'')),editproj:el=>{const p=S.projs.get(el.dataset.id);projSheet(p.org,p.id)},
@@ -858,8 +892,10 @@ const ACT={
   otab:el=>{V.otab=el.dataset.k;render()},otype:el=>{V.otype=el.dataset.k;render()},stype:el=>{V.stType=el.dataset.k;render()},
   gost:el=>{V.stOrg=el.dataset.org;V.stYm=V.oym||ymOf(today());V.detail=null;go('statement')},
   add:()=>V.detail?.type==='proj'?addSheet(S.projs.get(V.detail.id)?.org):addSheet(V.detail?.type==='org'?V.detail.id:(V.tab==='exps'&&V.xOrg&&V.xOrg!=='all'?V.xOrg:undefined)),
-  kp:el=>{const i=document.querySelector('#sh-b .amtin');if(!i)return;let r=digits(i.value).replace(/\D/g,'');const k=el.dataset.k;r=k==='del'?r.slice(0,-1):(r+k).replace(/^0+/,'').slice(0,12);i.value=r?(+r).toLocaleString('en-US'):'';i.dispatchEvent(new Event('input'))},
+  kp:el=>{const i=document.querySelector('#sh-b .amtin');if(!i)return;let r=digits(i.value).replace(/\D/g,'');const k=el.dataset.k;r=k==='del'?r.slice(0,-1):(r+k).replace(/^0+/,'').slice(0,12);i.value=r?fmt(+r):'';i.dispatchEvent(new Event('input'))},
   allmv:()=>{V.allmv=!V.allmv;render()},
+  log:()=>{V.detail={type:'log'};V.lg=V.lg||{org:'',ym:'',q:''};window.scrollTo(0,0);render()},
+  find:()=>findSheet(),editpay:el=>paySheetEdit(el.dataset.id),
   oym:el=>{V.oym=ymAdd(V.oym||ymOf(today()),+el.dataset.d);render()},
   xym:el=>{V.xYm=ymAdd(V.xYm||ymOf(today()),+el.dataset.d);render()},
   xorg:el=>{V.xOrg=el.dataset.id;render()},
@@ -877,6 +913,8 @@ const ACT={
 document.addEventListener('click',e=>{const ha=e.target.closest('a[href^="#"]');if(ha&&ha.getAttribute('href')==='#'+(location.hash.slice(1)||'home')){e.preventDefault();route();return}if(e.target.closest('[data-stop]'))return;const el=e.target.closest('[data-act]');if(!el)return;if(e.target===$('#sheet')){closeSheet();return}const a=el.dataset.act;const f=($('#sheet').hidden?null:SH[a])||ACT[a];if(f){if(el.tagName!=='A')e.preventDefault();f(el)}});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='lg-q'&&V.lg){V.lg.q=t.value;$('#lg-l').innerHTML=logRows()}});
+document.addEventListener('change',e=>{const t=e.target;if((t.id==='lg-o'||t.id==='lg-m')&&V.lg){V.lg[t.id==='lg-o'?'org':'ym']=t.value;$('#lg-l').innerHTML=logRows()}});
 $('#vtop').addEventListener('input',e=>{const id=e.target.id;if(id==='mq'){V.memQ=e.target.value;$('#vbody').innerHTML=body()}});
 $('#vtop').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;if(id==='mo')V.memOrg=v;else if(id==='so')V.stOrg=v;else if(id==='sm')V.stYm=v||ymOf(today());else if(id==='ro')V.rpOrg=v;else if(id==='rp')V.rpPer=v;else if(id==='ry')V.rpYear=v;else return;$('#vbody').innerHTML=body()});
 
