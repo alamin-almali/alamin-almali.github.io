@@ -163,6 +163,7 @@ pre.msg{white-space:pre-wrap;background:#fff;color:var(--ink);border-radius:14px
 .dayh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 6px;color:#fff}.dayh b{font-weight:500;font-size:15px}.dayh span{font-size:13px}.dayh .in{color:#bfeccf}.dayh .out{color:#ffd2c9}
 
 .card button,.card a.btn:not(.wa){background:#ebe5d6;color:var(--ink)}
+.yrbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px;color:#fff}.yrbar b{font-weight:500;font-size:16px}.yrbar button{min-width:44px;padding:6px 12px;font-size:20px}
 button.danger{background:#fbe9e6!important;color:#9b3b2e!important}
 .person{background:#e6f1f6!important;color:#1d4b63!important}.person i{background:#3a679c}
 </style>
@@ -364,7 +365,7 @@ function memView(id){
   return`<button class="back" data-act="back">→ رجوع</button>
   <div class="row"><h2 style="margin:4px 0">${esc(m.name)}</h2><button style="flex:none" data-act="editmem" data-id="${esc(id)}">تعديل</button></div>
   <p class="muted" style="margin:0">${m.type==='family'?'أسرة'+(m.rep?' · المندوب: '+esc(m.rep):''):'فرد'}${m.phone?' · <span dir="ltr">'+esc(m.phone)+'</span>':''}</p>
-  <div class="row" style="margin-top:10px"><button data-act="yr" data-d="-1">‹ ${+y-1}</button><b style="text-align:center">${y}</b><button data-act="yr" data-d="1">${+y+1} ›</button></div>
+  <div class="yrbar"><button data-act="yr" data-d="-1" aria-label="السنة السابقة">›</button><b>أشهر سنة <span class="n">${y}</span></b><button data-act="yr" data-d="1" aria-label="السنة التالية">‹</button></div>
   ${cards||'<p class="muted">ليس مشتركًا في أي جهة بعد.</p>'}
   ${other.length?`<div class="chips" style="margin-top:8px">${other.map(o=>`<button class="chip" data-act="sub" data-mid="${esc(id)}" data-org="${esc(o.id)}">+ اشتراك في ${esc(o.name)}</button>`).join('')}</div>`:''}
   <h2>دفعاته</h2>${moveList(moves({mid:id}),true)}`}
