@@ -164,6 +164,7 @@ pre.msg{white-space:pre-wrap;background:#fff;color:var(--ink);border-radius:14px
 
 .card button,.card a.btn:not(.wa){background:#ebe5d6;color:var(--ink)}
 .yrbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px;color:#fff}.yrbar b{font-weight:500;font-size:16px}.yrbar button{min-width:44px;padding:6px 12px;font-size:20px}
+.dlb{background:#f4ecda!important;color:#0f5f68!important;font-weight:700;box-shadow:0 6px 18px #0002}
 button.danger{background:#fbe9e6!important;color:#9b3b2e!important}
 .person{background:#e6f1f6!important;color:#1d4b63!important}.person i{background:#3a679c}
 </style>
@@ -277,7 +278,7 @@ function top(){
   if(V.tab==='members')return`<div class="top"><h2 style="margin:4px 0 0">الأعضاء</h2><input id="mq" type="search" placeholder="ابحث بالاسم أو الرقم" value="${esc(V.memQ)}" autocomplete="off"><select id="mo"><option value="">كل الجهات</option>${os.filter(o=>o.kind!=='open').map(o=>`<option value="${esc(o.id)}"${V.memOrg===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select><div class="row"><button class="pri" data-act="newmem">+ عضو جديد</button><button data-act="import">لصق قائمة أعضاء</button></div></div>`;
   if(V.tab==='statement'){if(!V.stOrg||!S.orgs.has(V.stOrg))V.stOrg=os[0]?.id||'';return`<div class="top"><button class="back" style="justify-self:start" data-act="org" data-id="${esc(V.stOrg)}">→ صفحة الجهة</button><h2 style="margin:4px 0 0">الكشف الشهري</h2><div class="two"><select id="so">${os.map(o=>`<option value="${esc(o.id)}"${V.stOrg===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select><input id="sm" type="month" value="${V.stYm}"></div></div>`}
   if(V.tab==='reports'){const ys=new Set([today().slice(0,4)]);for(const c of['pays','exps'])for(const x of S[c].values())ys.add(x.date.slice(0,4));const P=[['y','سنوي'],['h1','النصف الأول'],['h2','النصف الثاني'],['q1','الربع الأول'],['q2','الربع الثاني'],['q3','الربع الثالث'],['q4','الربع الرابع'],['m','الشهر الحالي']];
-    return`<div class="top"><h2 style="margin:4px 0 0">التقارير</h2><select id="ro"><option value="all">كل الجهات معًا</option>${os.map(o=>`<option value="${esc(o.id)}"${V.rpOrg===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</select><div class="two"><select id="rp">${P.map(([k,l])=>`<option value="${k}"${V.rpPer===k?' selected':''}>${l}</option>`).join('')}</select><select id="ry">${[...ys].sort().reverse().map(y=>`<option${V.rpYear===y?' selected':''}>${y}</option>`).join('')}</select></div></div>`}
+    return`<div class="top"><h2 style="margin:4px 0 0">التقارير</h2><select id="ro"><optgroup label="الجهات"><option value="all">كل الجهات معًا</option>${os.map(o=>`<option value="${esc(o.id)}"${V.rpOrg===o.id?' selected':''}>${esc(o.name)}</option>`).join('')}</optgroup>${projs().length?`<optgroup label="النفرات والمشاريع">${projs().map(p=>`<option value="p:${esc(p.id)}"${V.rpOrg==='p:'+p.id?' selected':''}>${esc(p.name)}${p.done?' (منتهية)':''}</option>`).join('')}</optgroup>`:''}</select><div class="two"${String(V.rpOrg||'').startsWith('p:')?' style="display:none"':''}><select id="rp">${P.map(([k,l])=>`<option value="${k}"${V.rpPer===k?' selected':''}>${l}</option>`).join('')}</select><select id="ry">${[...ys].sort().reverse().map(y=>`<option${V.rpYear===y?' selected':''}>${y}</option>`).join('')}</select></div></div>`}
   return''}
 function body(){
   if(mode==='loading'||mode==='login')return'<p class="muted" style="padding:20px 0">جاري فتح الدفتر…</p>';
@@ -438,6 +439,14 @@ function stView(){
 function period(){const y=V.rpYear,p=V.rpPer;const Q={y:[1,12,'سنة '+y],h1:[1,6,'النصف الأول '+y],h2:[7,12,'النصف الثاني '+y],q1:[1,3,'الربع الأول '+y],q2:[4,6,'الربع الثاني '+y],q3:[7,9,'الربع الثالث '+y],q4:[10,12,'الربع الرابع '+y]};
   if(p==='m'){const ym=ymOf(today());return{from:ym+'-01',to:ym+'-31',label:'شهر '+ymName(ym),months:[ym]}}
   const[a,b,l]=Q[p];const months=[];for(let i=a;i<=b;i++)months.push(y+'-'+pad(i));return{from:months[0]+'-01',to:months[months.length-1]+'-31',label:l+(p==='y'?'':` (${MN[a-1]} – ${MN[b-1]})`),months}}
+function projRp(pid){const p=S.projs.get(pid),d=projData(pid),t=projText(pid),neg=d.bal<0,cv=covOf(p,d);
+  return`<div class="card"><div class="muted">${esc(p.name)}${d.first?' · من '+dName(d.first)+' إلى '+dName(d.last):''}</div>
+  <div class="kv"><span>إجمالي الإيرادات</span><span class="in">+${fmt(d.inc)}</span></div>
+  <div class="kv"><span>إجمالي المصروفات</span><span class="out">−${fmt(d.sp)}</span></div>
+  <div class="kv tot"><span>${neg?'العجز المتبقي':'الرصيد المتبقي'}</span><span${neg?' class="out"':''}>${money(Math.abs(d.bal))}</span></div>${cv?`<div class="muted" style="margin-top:4px">${esc(cv.lab)}</div>`:''}</div>
+  <button class="pri dlb" style="width:100%;margin-top:10px;min-height:52px" data-act="preport" data-id="${esc(pid)}">تنزيل تقرير النفرة PDF</button>
+  <div class="row" style="margin-top:10px"><a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(t))}">إرسال التقرير في واتساب</a><button data-act="pcopy" data-id="${esc(pid)}">نسخ النص</button></div>
+  <h3>نص التقرير كما سيُرسل</h3><pre class="msg">${esc(t)}</pre>`}
 function rpData(){const P=period();const ids=V.rpOrg==='all'?orgs().map(o=>o.id):[V.rpOrg];const inP=x=>ids.includes(x.org)&&x.date>=P.from&&x.date<=P.to;
   const open=ids.reduce((a,id)=>a+bal(id,P.from),0);const pays=[...S.pays.values()].filter(inP),exps=[...S.exps.values()].filter(inP).sort((a,b)=>a.date<b.date?-1:1);
   const subs=pays.filter(p=>p.kind==='sub').reduce((a,p)=>a+ +p.amt,0),dons=pays.filter(p=>p.kind!=='sub').reduce((a,p)=>a+ +p.amt,0),out=exps.reduce((a,x)=>a+ +x.amt,0);
@@ -453,7 +462,7 @@ function rpText(d){const name=V.rpOrg==='all'?'جميع الجهات':orgName(V.
   if(d.payers)L.push('',`عدد المساهمين من الأعضاء: ${d.payers}`);
   const pr=d.projs.filter(x=>!x.p.done||x.inc);if(pr.length){L.push('','المشاريع:');pr.forEach(x=>L.push(`  ${x.p.name}: جُمع ${fmt(x.inc)}${+x.p.goal?` من ${fmt(x.p.goal)}`:''} ج${x.sp?`، صُرف ${fmt(x.sp)}`:''}`))}
   L.push('','جزى الله الجميع خيرًا وتقبّل منهم.');const c=conf();if(c.sig)L.push(c.sig);return L.join('\n')}
-function rpView(){const d=rpData();const t=rpText(d);const mx=Math.max(1,...d.per.map(x=>Math.max(x.i,x.o)));
+function rpView(){if(String(V.rpOrg||'').startsWith('p:')){const pid=V.rpOrg.slice(2);if(S.projs.has(pid))return projRp(pid);V.rpOrg='all'}const d=rpData();const t=rpText(d);const mx=Math.max(1,...d.per.map(x=>Math.max(x.i,x.o)));
   return`<div class="card"><div class="muted">${esc(d.P.label)}</div>
   <div class="kv"><span>الرصيد في البداية</span><span>${money(d.open)}</span></div>
   <div class="kv"><span>الوارد (اشتراكات ${fmt(d.subs)} · تبرعات ${fmt(d.dons)})</span><span class="in">+${fmt(d.inc)}</span></div>
@@ -462,7 +471,7 @@ function rpView(){const d=rpData();const t=rpText(d);const mx=Math.max(1,...d.pe
   <div class="row"><a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(t))}">إرسال التقرير في واتساب</a><button data-act="copy" data-k="rp">نسخ النص</button></div>
   ${d.per.length>1?`<h3>شهرًا بشهر</h3><p class="muted"><span class="dot d-ok"></span>وارد <span class="dot" style="background:var(--acc)"></span>منصرف</p><div class="bars">${d.per.map(x=>`<div class="r"><span>${mShort(x.ym)}</span><div><i class="bi" style="width:${x.i/mx*100}%"></i><i class="bo" style="width:${x.o/mx*100}%"></i></div></div>`).join('')}</div>`:''}
   ${d.exps.length?`<h3>تفاصيل المنصرف</h3><ul class="list">${d.exps.map(x=>`<li><div class="t"><b>${esc(x.desc||'مصروف')}</b><span>${dName(x.date)}${d.ids.length>1?' · '+esc(orgName(x.org)):''}</span></div><span class="amt out">${fmt(x.amt)}</span></li>`).join('')}</ul>`:''}
-  <button class="pri" style="width:100%;margin-top:10px;min-height:52px" data-act="oreport">تنزيل التقرير PDF</button><button style="width:100%;margin-top:10px" data-act="xlsx">تنزيل كل البيانات في ملف Excel</button>
+  <button class="pri dlb" style="width:100%;margin-top:10px;min-height:52px" data-act="oreport">تنزيل التقرير PDF</button><button style="width:100%;margin-top:10px" data-act="xlsx">تنزيل كل البيانات في ملف Excel</button>
   <h3>نص التقرير كما سيُرسل</h3><pre class="msg">${esc(t)}</pre>`}
 
 /* ---------- sheets ---------- */
@@ -917,7 +926,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='lg-q'&&V.lg){V.lg.q=t.value;$('#lg-l').innerHTML=logRows()}});
 document.addEventListener('change',e=>{const t=e.target;if((t.id==='lg-o'||t.id==='lg-m')&&V.lg){V.lg[t.id==='lg-o'?'org':'ym']=t.value;$('#lg-l').innerHTML=logRows()}});
 $('#vtop').addEventListener('input',e=>{const id=e.target.id;if(id==='mq'){V.memQ=e.target.value;$('#vbody').innerHTML=body()}});
-$('#vtop').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;if(id==='mo')V.memOrg=v;else if(id==='so')V.stOrg=v;else if(id==='sm')V.stYm=v||ymOf(today());else if(id==='ro')V.rpOrg=v;else if(id==='rp')V.rpPer=v;else if(id==='ry')V.rpYear=v;else return;$('#vbody').innerHTML=body()});
+$('#vtop').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;if(id==='mo')V.memOrg=v;else if(id==='so')V.stOrg=v;else if(id==='sm')V.stYm=v||ymOf(today());else if(id==='ro'){V.rpOrg=v;$('#vtop').innerHTML=top()}else if(id==='rp')V.rpPer=v;else if(id==='ry')V.rpYear=v;else return;$('#vbody').innerHTML=body()});
 
 /* ---------- start ---------- */
 const h0=location.hash.slice(1);if(TABS.includes(h0))V.tab=h0;
